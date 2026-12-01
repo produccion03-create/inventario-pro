@@ -1,3 +1,4 @@
+import {runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js";
 import {precioDe} from "./datos-stock.js";
 import {db,collection,getDocs,doc,setDoc,updateDoc,serverTimestamp} from "./firebase.js";
@@ -6,12 +7,13 @@ const F=FAMILIAS;
 const mes=document.getElementById("mes"),familia=document.getElementById("familia"),tabla=document.getElementById("tabla"),resumen=document.getElementById("resumen"),estado=document.getElementById("estadoCierre");
 const hoy=new Date();mes.value=`${hoy.getFullYear()}-${String(hoy.getMonth()+1).padStart(2,"0")}`;
 F.forEach(x=>familia.insertAdjacentHTML("beforeend",`<option>${x}</option>`));
-let productos=new Map(),productosConPrecio=[],revs=[];
+let productos=new Map(),productosConPrecio=[],revs=[],movs=[],cierreActual=null;
 const norm=v=>String(v??"").trim().toLowerCase();
 function productoParaRevision(r){const p=productos.get(r.productoId)||{};return {...p,precioUnitario:r.precioRevision??precioDe(p)};}
 const e=s=>String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 async function cargar(){
- const [ps,rs,cs]=await Promise.all([getDocs(collection(db,"productos")),getDocs(collection(db,"revisionesStock")),getDocs(collection(db,"cierresInventario"))]);
+ const [ps,rs,cs,ms]=await Promise.all([getDocs(collection(db,"productos")),getDocs(collection(db,"revisionesStock")),getDocs(collection(db,"cierresInventario")),getDocs(collection(db,"movimientos"))]);
+ movs=ms.docs.map(d=>d.data());
  productos=new Map(ps.docs.map(d=>[d.id,{id:d.id,...d.data()}]));
  productosConPrecio=[...productos.values()].filter(p=>Number(p.precioUnitario)>0);
  revs=rs.docs.map(d=>({id:d.id,...d.data()})).filter(r=>{
@@ -24,11 +26,12 @@ async function cargar(){
 
    // Las revisiones actuales guardan productoId. Los registros antiguos
    // que provocaban los 81 falsos revisados no se usan en el cierre.
-   if(!r.productoId || !productos.has(r.productoId)) return false;
+   if(!r.productoId) return false;
    return true;
   });
  const cierre=cs.docs.map(d=>d.data()).find(c=>c.mes===mes.value);
- estado.innerHTML=cierre?`<div class="chip">🔒 Inventario cerrado: ${e(cierre.mes)}</div>`:"";
+ cierreActual=cierre;
+ estado.innerHTML=cierre?.cerrado?`<div class="chip">🔒 Inventario cerrado: ${e(cierre.mes)}</div>`:"";
  render();
 }
 function render(){
@@ -39,19 +42,25 @@ function render(){
 }
 document.getElementById("cargar").onclick=cargar;
 // Auditoría previa: nunca se sobrescriben existencias desde un cierre histórico.
+function fechaMs(v){return v?.toMillis?v.toMillis():v?.seconds!=null?v.seconds*1000:typeof v==="string"?Date.parse(v):NaN;}
 function filasAuditoria(){
+ const counts=new Map();for(const r of revs)counts.set(r.productoId,(counts.get(r.productoId)||0)+1);
+ const fin=new Date(Number(mes.value.slice(0,4)),Number(mes.value.slice(5)),1).getTime();
  return revs.filter(r=>r.revisado).map(r=>{
-  const p=productos.get(r.productoId);
-  const fisico=r.stockFisico===""||r.stockFisico===null||r.stockFisico===undefined?NaN:Number(r.stockFisico);
-  const actual=p?Number(p.stock):NaN;
-  const anterior=Number(r.stockSistema);
-  let estado="LISTO";
-  if(!p) estado="PRODUCTO NO ENCONTRADO";
-  else if(!Number.isFinite(fisico)||fisico<0) estado="RECUENTO NO VÁLIDO";
-  else if(!Number.isFinite(actual)) estado="STOCK ACTUAL NO VÁLIDO";
-  else if(actual===fisico) estado="YA COINCIDE";
-  else if(actual!==anterior) estado="CAMBIÓ DESDE EL RECUENTO";
-  return {r,p,fisico,actual,anterior,estado};
+ const p=productos.get(r.productoId),valid=v=>v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v));
+ const fisico=valid(r.stockFisico)?Number(r.stockFisico):NaN,actual=valid(p?.stock)?Number(p.stock):NaN,anterior=valid(r.stockSistema)?Number(r.stockSistema):NaN;
+ const fecha=fechaMs(r.fechaRevision),limite=Math.min(fin,fecha);
+ const posteriores=movs.filter(m=> (m.productoId===r.productoId||(!m.productoId&&m.codigo&&m.codigo===p?.codigo))&&(!Number.isFinite(fechaMs(m.fecha))||fechaMs(m.fecha)>=limite));
+ let estado="LISTO";
+ if(counts.get(r.productoId)>1)estado="REVISIÓN DUPLICADA";
+ else if(!p)estado="PRODUCTO NO ENCONTRADO";
+ else if(![fisico,actual,anterior].every(Number.isFinite)||fisico<0)estado="DATOS NO VÁLIDOS";
+ else if(p.ajustesInventario?.[r.mes]?.revisionId===r.id&&p.ajustesInventario[r.mes].fisico===fisico)estado="APLICADO";
+ else if(p.ajustesInventario?.[r.mes])estado="AJUSTE PREVIO DISTINTO";
+ else if(!Number.isFinite(fecha)||posteriores.length)estado="MOVIMIENTOS O FECHA A REVISAR";
+ else if(actual===fisico)estado="YA COINCIDE";
+ else if(actual!==anterior)estado="CAMBIÓ DESDE EL RECUENTO";
+ return {r,p,fisico,actual,anterior,estado};
  });
 }
 function descargarAuditoria(filas){
@@ -63,33 +72,31 @@ function descargarAuditoria(filas){
  const a=document.createElement('a');a.href=url;a.download=`auditoria_inventario_${mes.value}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 document.getElementById("aplicar").onclick=async()=>{
+ const btn=document.getElementById("aplicar"),m=mes.value,fam=familia.value;btn.disabled=true;
  try{
-  await cargar(); // Obtener los stocks actuales antes de comparar.
-  const filas=filasAuditoria();
-  if(!filas.length)return alert("No hay recuentos revisados para auditar.");
-  descargarAuditoria(filas);
-  const conteo=estado=>filas.filter(f=>f.estado===estado).length;
-  const resumen=`Auditoría descargada (${filas.length} revisiones).\nYa coincide: ${conteo("YA COINCIDE")}\nCambió desde el recuento: ${conteo("CAMBIÓ DESDE EL RECUENTO")}\nProducto no encontrado: ${conteo("PRODUCTO NO ENCONTRADO")}\nListos para ajustar: ${conteo("LISTO")}.`;
-  const cs=await getDocs(collection(db,"cierresInventario"));
-  const cerrado=cs.docs.some(d=>d.id===mes.value&&d.data().cerrado);
-  if(cerrado)return alert(resumen+"\n\nMES CERRADO: por seguridad NO se ha modificado ningún stock.");
-  const listos=filas.filter(f=>f.estado==="LISTO");
-  if(!listos.length)return alert(resumen+"\nNo hay productos seguros para actualizar.");
-  if(!confirm(resumen+`\n\n¿Aplicar SOLO los ${listos.length} ajustes sin conflictos del mes abierto? Los demás no se modificarán.`))return;
-  let correctos=0;const errores=[];
-  for(const f of listos){
-   try{
-    // Volver a leer el producto antes de modificarlo; evitar datos obsoletos.
-    const {getDoc}=await import('./firebase.js');
-    const snap=await getDoc(doc(db,"productos",f.r.productoId));
-    if(!snap.exists()||Number(snap.data().stock)!==f.anterior){errores.push(`${f.r.productoId}: stock cambió, omitido`);continue;}
-    await updateDoc(doc(db,"productos",f.r.productoId),{stock:f.fisico,stockAnteriorRevision:f.anterior,ultimaRevisionStock:serverTimestamp()});
-    correctos++;
-   }catch(err){errores.push(`${f.r.productoId}: ${err.message}`);}
-  }
-  alert(`Actualizados: ${correctos}. Omitidos/errores: ${errores.length}.\n${errores.slice(0,10).join('\n')}`);
-  await cargar();
- }catch(err){console.error(err);alert(`No se ha completado la operación: ${err.message}`)}
+ await cargar();if(m!==mes.value||fam!==familia.value)throw Error("Selección cambiada");
+ const filas=filasAuditoria();if(!filas.length)return alert("No hay recuentos revisados.");
+ descargarAuditoria(filas);
+ if(cierreActual?.cerrado)return alert("Mes cerrado: no se modifica.");
+ const listos=filas.filter(x=>x.estado==="LISTO"),conflictos=filas.filter(x=>!["LISTO","YA COINCIDE","APLICADO"].includes(x.estado));
+ if(!listos.length)return alert(`Sin ajustes seguros. Conflictos: ${conflictos.length}. Consulta el CSV.`);
+ if(!confirm(`${m} · ${fam||"Todas"}\nAjustes seguros: ${listos.length}\nConflictos omitidos: ${conflictos.length}\nDetén entradas, salidas y ediciones en otros equipos antes de continuar. ¿Aplicar?`))return;
+ let ok=0;const errores=[];
+ for(const x of listos){try{
+ if(m!==mes.value||fam!==familia.value)throw Error("Selección cambiada");
+ await runTransaction(db,async tx=>{
+ const pr=doc(db,"productos",x.r.productoId),rr=doc(db,"revisionesStock",x.r.id),cr=doc(db,"cierresInventario",m);
+ const [ps,rs,cs]=await Promise.all([tx.get(pr),tx.get(rr),tx.get(cr)]);
+ if(cs.exists()&&cs.data().cerrado)throw Error("Mes cerrado");
+ if(!ps.exists()||!rs.exists())throw Error("Registro ausente");
+ const p=ps.data(),r=rs.data();
+ if(!r.revisado||r.mes!==m||r.productoId!==x.r.productoId||Number(r.stockFisico)!==x.fisico||Number(r.stockSistema)!==x.anterior||fechaMs(r.fechaRevision)!==fechaMs(x.r.fechaRevision))throw Error("Recuento cambiado");
+ if(p.ajustesInventario?.[m]||Number(p.stock)!==x.anterior)throw Error("Stock o ajuste cambiado");
+ tx.update(pr,{stock:x.fisico,stockAnteriorRevision:x.anterior,ultimaRevisionStock:serverTimestamp(),[`ajustesInventario.${m}`]:{revisionId:x.r.id,fisico:x.fisico,anterior:x.anterior,fecha:serverTimestamp()}});
+ });ok++;
+ }catch(err){errores.push(x.r.productoId+": "+err.message)}}
+ await cargar();alert(`Actualizados: ${ok}. Conflictos previos: ${conflictos.length}. Errores: ${errores.length}.\n${errores.slice(0,10).join("\n")}`);
+ }catch(err){alert(err.message)}finally{btn.disabled=false;}
 };
 
 // Conciliación histórica: guarda una foto verificable del cierre SIN escribir en productos.
@@ -159,11 +166,17 @@ document.getElementById("pdf").onclick=()=>{
 };
 
 document.getElementById("cerrar").onclick=async()=>{
- const pendientes=revs.filter(r=>!r.revisado).length;
- if(pendientes&& !confirm(`Hay ${pendientes} registros pendientes. ¿Cerrar igualmente?`))return;
- if(!confirm(`Vas a cerrar el inventario de ${mes.value}. ¿Confirmas?`))return;
- await setDoc(doc(db,"cierresInventario",mes.value),{mes:mes.value,cerrado:true,totalRevisiones:revs.length,conDiferencias:revs.filter(r=>r.revisado&&Number(r.diferencia)!==0).length,fechaCierre:serverTimestamp()},{merge:true});
- alert("Inventario mensual cerrado.");
- await cargar();
+ try{
+ if(familia.value)return alert("Selecciona Todas para cerrar el mes completo.");
+ const m=mes.value;await cargar();if(m!==mes.value||familia.value)return alert("Selección cambiada.");
+ if(cierreActual?.cerrado)return alert("Mes ya cerrado.");
+ const filas=filasAuditoria(),ids=new Set(filas.map(x=>x.r.productoId));
+ const faltan=[...productos.values()].filter(p=>F.includes(familiaDe(p))&&!ids.has(p.id));
+ const conflictos=filas.filter(x=>!["YA COINCIDE","APLICADO"].includes(x.estado));
+ if(!filas.length||faltan.length||revs.some(r=>!r.revisado)||conflictos.length)return alert(`No se puede cerrar: ${faltan.length} productos sin revisión y ${conflictos.length} ajustes pendientes/conflictos. Revisa todas las familias.`);
+ if(!confirm(`Cerrar ${m} con ${filas.length} recuentos comprobados?`))return;
+ await runTransaction(db,async tx=>{const ref=doc(db,"cierresInventario",m),snap=await tx.get(ref);if(snap.exists()&&snap.data().cerrado)throw Error("Mes ya cerrado");tx.set(ref,{mes:m,cerrado:true,totalRevisiones:filas.length,conDiferencias:filas.filter(x=>x.fisico!==x.anterior).length,fechaCierre:serverTimestamp()},{merge:true});});
+ await cargar();alert("Inventario mensual cerrado.");
+ }catch(e){alert(e.message)}
 };
 cargar().catch(x=>{console.error(x);tabla.innerHTML=`<tr><td colspan="7">Error: ${e(x.message)}</td></tr>`});

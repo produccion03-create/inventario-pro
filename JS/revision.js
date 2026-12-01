@@ -22,7 +22,7 @@ function lista(){return productos.filter(p=>familiaDe(p)===familiaSelect.value).
 function resumenUI(l){if(!l.length){resumen.innerHTML="";return}const r=l.filter(p=>revisiones.get(p.id)?.revisado).length;resumen.innerHTML=`<span class="chip">Total: ${l.length}</span><span class="chip">Revisados: ${r}</span><span class="chip">Pendientes: ${l.length-r}</span><span class="chip">Mes: ${mesElegido()}</span>`}
 function render(){
  const l=lista();if(!familiaSelect.value){tbody.innerHTML='<tr><td colspan="12">Selecciona una familia.</td></tr>';resumenUI([]);return}
- tbody.innerHTML=l.map(p=>{const r=revisiones.get(p.id),f=r?.stockFisico??"",d=f===""?"":n(f)-n(p.stock),ok=!!r?.revisado;return `<tr data-id="${p.id}" class="${ok?"revisado":""}">${celdasArticulo(p)}<td>${n(p.stock)}</td><td><input class="stock-fisico" type="number" step="any" inputmode="decimal" value="${f}"></td><td class="diferencia">${d===""?"—":d}</td><td><input class="check-revisado" type="checkbox" ${ok?"checked":""}></td><td class="estado">${ok?"✓ Revisado":"Pendiente"}</td></tr>`}).join("");
+ tbody.innerHTML=l.map(p=>{const r=revisiones.get(p.id),f=r?.stockFisico??"",base=r?.stockSistema??p.stock,d=f===""?"":n(f)-n(base),ok=!!r?.revisado;return `<tr data-id="${p.id}" class="${ok?"revisado":""}">${celdasArticulo(p)}<td>${n(base)}</td><td><input class="stock-fisico" type="number" step="any" inputmode="decimal" value="${f}"></td><td class="diferencia">${d===""?"—":d}</td><td><input class="check-revisado" type="checkbox" ${ok?"checked":""}></td><td class="estado">${ok?"✓ Revisado":"Pendiente"}</td></tr>`}).join("");
  resumenUI(l);
 }
 async function guardar(tr,ok=true){
@@ -32,7 +32,7 @@ async function guardar(tr,ok=true){
  if(input.value===""){if(ok){alert("Introduce el stock físico.");check.checked=false;input.focus()}return}
  const fisico=Number(input.value);if(!Number.isFinite(fisico)||fisico<0){alert("Stock físico no válido.");check.checked=false;return}
  tr.classList.add("guardando");estado.textContent="Guardando...";
- const datos={fichaArticulo:camposArticulo(p),productoId:p.id,codigo:p.codigo||"",nombreProducto:p.nombre||"",familia:familiaDe(p),subfamilia:p.subfamilia||"",material:p.material||"",descripcion:p.descripcion||"",formato:p.formato||"",precioRevision:precioDe(p),stockSistema:n(p.stock),stockFisico:fisico,diferencia:fisico-n(p.stock),mes:mesElegido(),revisado:ok,fechaRevision:serverTimestamp()};
+ const datos={fichaArticulo:camposArticulo(p),productoId:p.id,codigo:p.codigo||"",nombreProducto:p.nombre||"",familia:familiaDe(p),subfamilia:p.subfamilia||"",material:p.material||"",descripcion:p.descripcion||"",formato:p.formato||"",precioRevision:revisiones.get(p.id)?.precioRevision??precioDe(p),stockSistema:n(revisiones.get(p.id)?.stockSistema??p.stock),stockFisico:fisico,diferencia:fisico-n(revisiones.get(p.id)?.stockSistema??p.stock),mes:mesElegido(),revisado:ok,fechaRevision:serverTimestamp()};
  try{await setDoc(doc(db,"revisionesStock",`${mesElegido()}_${p.id}`),datos,{merge:true});revisiones.set(p.id,{...datos});dif.textContent=datos.diferencia;check.checked=ok;tr.classList.toggle("revisado",ok);estado.textContent=ok?"✓ Revisado":"Pendiente";resumenUI(lista())}catch(e){console.error(e);estado.textContent="Error";alert(`No se pudo guardar: ${e.message}`)}finally{tr.classList.remove("guardando")}
 }
 mesSelect.addEventListener("change",async()=>{
@@ -45,8 +45,29 @@ mesSelect.addEventListener("change",async()=>{
 });
 familiaSelect.addEventListener("change",render);
 tbody.addEventListener("focusin",e=>{const tr=e.target.closest("tr[data-id]");if(tr){tbody.querySelectorAll(".activa").forEach(x=>x.classList.remove("activa"));tr.classList.add("activa")}});
-tbody.addEventListener("input",e=>{if(!e.target.classList.contains("stock-fisico"))return;const tr=e.target.closest("tr"),p=productos.find(x=>x.id===tr.dataset.id),c=tr.querySelector(".diferencia");c.textContent=e.target.value===""?"—":Number(e.target.value)-n(p.stock)});
-tbody.addEventListener("change",async e=>{const tr=e.target.closest("tr[data-id]");if(tr&&e.target.classList.contains("check-revisado"))await guardar(tr,e.target.checked)});
+tbody.addEventListener("input",e=>{if(!e.target.classList.contains("stock-fisico"))return;const tr=e.target.closest("tr"),p=productos.find(x=>x.id===tr.dataset.id),c=tr.querySelector(".diferencia");c.textContent=e.target.value===""?"—":Number(e.target.value)-n(revisiones.get(p.id)?.stockSistema??p.stock)});
+tbody.addEventListener("change",async e=>{const tr=e.target.closest("tr[data-id]");if(tr&&e.target.classList.contains("check-revisado"))await guardar(tr,e.target.checked);else if(tr&&e.target.classList.contains("stock-fisico")&&tr.querySelector(".check-revisado").checked&&!tr.classList.contains("guardando"))await guardar(tr,true)});
 tbody.addEventListener("keydown",async e=>{if(!e.target.classList.contains("stock-fisico")||e.key!=="Enter")return;e.preventDefault();const tr=e.target.closest("tr[data-id]"),c=tr.querySelector(".check-revisado");c.checked=true;await guardar(tr,true);const sig=tr.nextElementSibling?.querySelector(".stock-fisico");if(sig){sig.focus();sig.select();sig.scrollIntoView({block:"center",behavior:"smooth"})}});
 window.addEventListener("focus",()=>{if(!tbody.contains(document.activeElement))cargarDatos().catch(console.error);});
 cargarDatos().catch(e=>{console.error(e);tbody.innerHTML=`<tr><td colspan="12">Error: ${esc(e.message)}</td></tr>`});
+// Exportación de solo lectura: consulta directamente los recuentos persistidos.
+async function exportar(tipo){
+ const m=mesElegido(),f=familiaSelect.value;if(!f)return alert("Selecciona una familia.");
+ const rs=await getDocs(collection(db,"revisionesStock"));
+ const registros=rs.docs.map(d=>d.data()).filter(r=>r.mes===m&&normalizarFamilia(r.familia)===f&&r.productoId);
+ const ids=new Set();for(const r of registros){if(ids.has(r.productoId))throw Error("Revisiones duplicadas: no se puede generar un informe fiable.");ids.add(r.productoId);}
+ const mapa=new Map(registros.map(r=>[r.productoId,r]));
+ const ps=lista();const filas=[...ps,...registros.filter(r=>!ps.some(p=>p.id===r.productoId)).map(r=>({id:r.productoId,codigo:r.codigo,nombre:r.nombreProducto}))].map(p=>{
+ const r=mapa.get(p.id);const valido=v=>v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v));
+ const a=valido(r?.stockSistema)?Number(r.stockSistema):null,b=valido(r?.stockFisico)?Number(r.stockFisico):null,c=valido(r?.precioRevision)?Number(r.precioRevision):null;
+ return [...(r?.fichaArticulo?.length===7?r.fichaArticulo:camposArticulo(p)),a??"",b??"",a!==null&&b!==null?b-a:"",c??"",b!==null&&c!==null?b*c:"",a!==null&&b!==null&&c!==null?(b-a)*c:"",r?.revisado?"Revisado":"Pendiente"];
+ });
+ const head=[...cabeceraArticulo,"Stock al revisar","Stock físico","Diferencia","Precio EUR","Valor físico EUR","Variación EUR","Estado"];
+ const nombre=`revision_${m}_${f.replaceAll(" ","_")}`;
+ if(tipo==="csv"){
+ const q=v=>'"'+String(typeof v==="number"?String(v).replace(".",","):v??"").replaceAll('"','""')+'"';
+ const csv='\uFEFF'+[["Mes","Familia",...head],...filas.map(r=>[m,f,...r])].map(r=>r.map(q).join(";")).join("\r\n");
+ const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=nombre+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }else{const pdf=new window.jspdf.jsPDF({orientation:"landscape",format:"a3"});pdf.text(`Revisión de stock - ${m} - ${f}`,10,15);pdf.setFontSize(10);pdf.text("Datos guardados. Campos vacíos: sin dato histórico. No modifica existencias.",10,22);pdf.autoTable({startY:28,head:[head],body:filas.map(r=>r.map(v=>typeof v==="number"?String(Math.round(v*1000000)/1000000):v)),styles:{fontSize:8,cellPadding:1.5}});pdf.save(nombre+".pdf");}
+}
+for(const [id,tipo] of [["exportPDF","pdf"],["exportCSV","csv"]])document.getElementById(id).onclick=()=>exportar(tipo).catch(e=>alert("Error de exportación: "+e.message));
