@@ -81,8 +81,14 @@ document.getElementById("aplicar").onclick=async()=>{
  const listos=filas.filter(x=>x.estado==="LISTO"),conflictos=filas.filter(x=>!["LISTO","YA COINCIDE","APLICADO"].includes(x.estado));
  if(!listos.length)return alert(`Sin ajustes seguros. Conflictos: ${conflictos.length}. Consulta el CSV.`);
  if(!confirm(`${m} · ${fam||"Todas"}\nAjustes seguros: ${listos.length}\nConflictos omitidos: ${conflictos.length}\nDetén entradas, salidas y ediciones en otros equipos antes de continuar. ¿Aplicar?`))return;
- let ok=0;const errores=[];
+ let ok=0,procesados=0;const errores=[];
+ const progreso=document.getElementById("progresoAjustes");
+ const mostrar=t=>{progreso.textContent=t;};
+ mostrar(`Iniciando ${listos.length} ajustes. No cierres esta página.`);
+ mes.disabled=familia.disabled=document.getElementById("cerrar").disabled=document.getElementById("cargar").disabled=true;
  for(const x of listos){try{
+ mostrar(`Procesando ${procesados+1}/${listos.length} · Guardados: ${ok} · Errores: ${errores.length}`);
+ await new Promise(resolve=>setTimeout(resolve,0));
  if(m!==mes.value||fam!==familia.value)throw Error("Selección cambiada");
  await runTransaction(db,async tx=>{
  const pr=doc(db,"productos",x.r.productoId),rr=doc(db,"revisionesStock",x.r.id),cr=doc(db,"cierresInventario",m);
@@ -90,13 +96,17 @@ document.getElementById("aplicar").onclick=async()=>{
  if(cs.exists()&&cs.data().cerrado)throw Error("Mes cerrado");
  if(!ps.exists()||!rs.exists())throw Error("Registro ausente");
  const p=ps.data(),r=rs.data();
- if(!r.revisado||r.mes!==m||r.productoId!==x.r.productoId||Number(r.stockFisico)!==x.fisico||Number(r.stockSistema)!==x.anterior||fechaMs(r.fechaRevision)!==fechaMs(x.r.fechaRevision))throw Error("Recuento cambiado");
+ if(!r.revisado||r.mes!==m||r.productoId!==x.r.productoId||Number(r.stockFisico)!==x.fisico||Number(r.stockSistema)!==x.anterior||!Object.is(fechaMs(r.fechaRevision),fechaMs(x.r.fechaRevision)))throw Error("Recuento cambiado");
  if(p.ajustesInventario?.[m]||Number(p.stock)!==x.anterior)throw Error("Stock o ajuste cambiado");
  tx.update(pr,{stock:x.fisico,stockAnteriorRevision:x.anterior,ultimaRevisionStock:serverTimestamp(),[`ajustesInventario.${m}`]:{revisionId:x.r.id,fisico:x.fisico,anterior:x.anterior,fecha:serverTimestamp()}});
  });ok++;
- }catch(err){errores.push(x.r.productoId+": "+err.message)}}
- await cargar();alert(`Actualizados: ${ok}. Conflictos previos: ${conflictos.length}. Errores: ${errores.length}.\n${errores.slice(0,10).join("\n")}`);
- }catch(err){alert(err.message)}finally{btn.disabled=false;}
+ }catch(err){errores.push(x.r.productoId+": "+(err.code||"")+" "+err.message);console.error(err);}
+ procesados++;
+ if(errores.length){mostrar(`Proceso detenido: ${ok} guardados. Error: ${errores[0]}`);break;}
+ }
+ mostrar(`Actualizados: ${ok}/${listos.length}. Errores: ${errores.length}. ${errores.join(" | ")}`);
+ await cargar();descargarAuditoria(filasAuditoria());alert(`Actualizados: ${ok}. Conflictos previos: ${conflictos.length}. Errores: ${errores.length}.\n${errores.slice(0,10).join("\n")}`);
+ }catch(err){document.getElementById("progresoAjustes").textContent=err.message;alert(err.message)}finally{btn.disabled=false;mes.disabled=familia.disabled=document.getElementById("cerrar").disabled=document.getElementById("cargar").disabled=false;}
 };
 
 // Conciliación histórica: guarda una foto verificable del cierre SIN escribir en productos.
