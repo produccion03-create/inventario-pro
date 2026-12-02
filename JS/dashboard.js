@@ -1,7 +1,7 @@
 import {db,collection,getDocs} from "./firebase.js";
 import {familiaDe} from "./familias.js";
 
-import {numero as num,precioDe} from "./datos-stock.js";
+import {numero as num,precioDe,avisoValoracion} from "./datos-stock.js?v=eva20261202";
 const norm=v=>String(v||"").trim().toUpperCase();
 
 async function cargarDashboard(){
@@ -98,4 +98,9 @@ async function cargarDashboard(){
  document.getElementById("tablaDisponibles").innerHTML=disponibles.length?disponibles.map(x=>`<tr><td><b>${x.codigo}</b></td><td>${x.pcn}</td><td>${x.pvn}</td><td>${x.entro}</td><td>${x.salio}</td><td><b>${x.disponible}</b></td></tr>`).join(""):'<tr><td colspan="6">No hay material disponible de entradas.</td></tr>';
 }
 const refrescar=()=>cargarDashboard().catch(e=>{console.error(e);alert("Error al cargar el Dashboard");});
-refrescar(); window.addEventListener("focus",refrescar);
+let ultimaCarga=0, cargando=false;
+async function refrescoControlado(){if(cargando)return; cargando=true; ultimaCarga=Date.now();try{await refrescar();}finally{cargando=false;}}
+refrescoControlado();
+window.addEventListener("focus",()=>{if(Date.now()-ultimaCarga>=60000)refrescoControlado();});
+
+avisoValoracion();

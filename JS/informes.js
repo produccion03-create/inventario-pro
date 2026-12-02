@@ -1,5 +1,5 @@
 import {compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js";
-import {productoActual} from "./datos-stock.js";
+import {productoActual,avisoValoracion} from "./datos-stock.js?v=eva20261202";
 import {
     db,
     collection,
@@ -552,8 +552,8 @@ document.getElementById("exportarCSV")
    ...Object.fromEntries(cabeceraArticulo.map((h,i)=>[h,camposArticulo(p)[i]])),
  Familia:familiaDe(p)||"",
    Stock:Number(p.stock)||0,
-   Precio:Number(p.precio)||0,
-   Valor:(Number(p.stock)||0)*(Number(p.precio)||0)
+   Precio:p.valorPendiente?"Pendiente":Number(p.precio)||0,
+   Valor:p.valorPendiente?"Pendiente":(Number(p.stock)||0)*(Number(p.precio)||0)
  }));
 
  const totalPrecio=seleccion.reduce((s,p)=>s+(Number(p.precio)||0),0);
@@ -602,8 +602,8 @@ document.getElementById("exportarPDF")
    body:seleccion.map(p=>[
      ...camposArticulo(p),familiaDe(p)||"",
      Number(p.stock)||0,
-     (Number(p.precio)||0).toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2})+" €",
-     ((Number(p.stock)||0)*(Number(p.precio)||0)).toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2})+" €"
+     p.valorPendiente?"Pendiente":(Number(p.precio)||0).toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:6})+" €",
+     p.valorPendiente?"Pendiente":((Number(p.stock)||0)*(Number(p.precio)||0)).toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2})+" €"
    ])
  });
 
@@ -616,5 +616,8 @@ document.getElementById("exportarPDF")
 });
 
 
-cargarDatos();
-window.addEventListener("focus",cargarDatos);
+let ultimaCarga=0, cargando=false;
+async function refrescoControlado(){if(cargando)return; cargando=true; ultimaCarga=Date.now();try{await cargarDatos();}finally{cargando=false;}}
+refrescoControlado();
+window.addEventListener("focus",()=>{if(Date.now()-ultimaCarga>=60000)refrescoControlado();});
+avisoValoracion();

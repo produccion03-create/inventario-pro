@@ -1,3 +1,4 @@
+import {precioDe,pendienteValor} from "./datos-stock.js?v=eva20261202";
 import {
     db,
     collection,
@@ -106,13 +107,13 @@ function mostrarProducto() {
 
         <p><b>⚠️ Stock mínimo:</b> ${minimo}</p>
 
-        <p><b>💰 Precio:</b> ${productoActual.precio} €</p>
+        <p><b>💰 Precio:</b> ${pendienteValor(productoActual)?"Pendiente":precioDe(productoActual).toFixed(4)+" €"}</p>
 
         <p>
 
             <b>💵 Valor stock:</b>
 
-            ${(Number(productoActual.stock) * Number(productoActual.precio)).toFixed(2)} €
+            ${pendienteValor(productoActual)?"Pendiente":(Number(productoActual.stock)*precioDe(productoActual)).toFixed(2)+" €"}
 
         </p>
 

@@ -1,5 +1,5 @@
 import {compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js";
-import {precioDe,numero} from "./datos-stock.js";
+import {precioDe,numero,precioBase,rendimiento,pendienteValor,avisoValoracion} from "./datos-stock.js?v=eva20261202";
 console.log("PRODUCTOS.JS CARGADO");
 
 import {
@@ -37,6 +37,8 @@ async function guardarProducto() {
     const categoria = familiaCanonica(document.getElementById("categoria").value);
     const stock = Number(document.getElementById("stock").value);
     const precio = Number(document.getElementById("precio").value);
+    const planchasPorTaco=Number(document.getElementById("planchasPorTaco").value)||0;
+    if(planchasPorTaco<0||!Number.isInteger(planchasPorTaco))return alert("Rendimiento no válido");
     const stockMinimo = Number(document.getElementById("stockMinimo").value) || 5;
     const proveedor = document.getElementById("proveedor").value.trim();
     const formato = document.getElementById("formato").value.trim();
@@ -69,7 +71,7 @@ async function guardarProducto() {
             categoria,
             familia: categoria,
             stock,
-            precio,
+            precio,planchasPorTaco,
             stockMinimo,
             proveedor,
             ubicacion: proveedor,
@@ -88,7 +90,7 @@ document.getElementById("color").value="";
 
         document.getElementById("categoria").value = "";
         document.getElementById("stock").value = "";
-        document.getElementById("precio").value = "";
+        document.getElementById("precio").value = "";document.getElementById("planchasPorTaco").value="";
         document.getElementById("stockMinimo").value = 5;
         document.getElementById("proveedor").value = "";
         document.getElementById("formato").value = "";
@@ -122,13 +124,16 @@ async function normalizarProductosGuardados(){
 // MOSTRAR PRODUCTOS
 // ==========================
 
-async function mostrarProductos() {
+let datosProductos=null, cargaProductos=null;
+async function mostrarProductos(recargar=true) {
 
     const lista = document.getElementById("lista");
 
-    lista.innerHTML = "";
-
-    const datos = await getDocs(collection(db, "productos"));
+    if(recargar || !datosProductos){
+        if(!cargaProductos) cargaProductos=getDocs(collection(db,"productos")).then(d=>{datosProductos=d;return d;}).finally(()=>{cargaProductos=null;});
+        await cargaProductos;
+    }
+    const datos=datosProductos;
 
     const texto = document
         .getElementById("buscar")
@@ -223,9 +228,9 @@ ${celdasArticulo(p)}<td>${familiaDe(p)}</td>
 
 <td>${familiaDe(p) === "Stock de planchas" ? "-" : minimo}</td>
 
-<td>${precio.toFixed(2)} €</td>
+<td>${pendienteValor(p)?"Pendiente":precio.toFixed(4)+" €"}</td>
 
-<td>${(stock * precio).toFixed(2)} €</td>
+<td>${pendienteValor(p)?"Pendiente":(stock * precio).toFixed(2)+" €"}</td>
 
 <td>${estado}</td>
 
@@ -290,7 +295,7 @@ document.getElementById("editarFormato").value=ficha[6];
 
             document.getElementById("editarCategoria").value = familiaCanonica(p.familia || p.categoria || "");
             document.getElementById("editarStock").value = p.stock;
-            document.getElementById("editarPrecio").value = precioDe(p);
+            document.getElementById("editarPrecio").value = precioBase(p);document.getElementById("editarPlanchasPorTaco").value=rendimiento(p)||"";
             document.getElementById("editarStockMinimo").value = p.stockMinimo ?? 5;
             
             
@@ -310,6 +315,8 @@ document.getElementById("editarFormato").value=ficha[6];
 async function guardarEdicion() {
 
     const id = document.getElementById("editarId").value;
+    const planchasPorTaco=Number(document.getElementById("editarPlanchasPorTaco").value)||0;
+    if(planchasPorTaco<0||!Number.isInteger(planchasPorTaco))return alert("Rendimiento no válido");
 
     try {
 
@@ -329,7 +336,7 @@ color:document.getElementById("editarColor").value.trim(),
                 categoria: familiaCanonica(document.getElementById("editarCategoria").value),
                 familia: familiaCanonica(document.getElementById("editarCategoria").value),
                 stock: Number(document.getElementById("editarStock").value),
-                precio: Number(document.getElementById("editarPrecio").value),
+                precio: Number(document.getElementById("editarPrecio").value),planchasPorTaco,
                 stockMinimo: Number(document.getElementById("editarStockMinimo").value) || 5,
                 proveedor: document.getElementById("editarProveedor").value.trim(),
                 ubicacion: document.getElementById("editarProveedor").value.trim(),
@@ -526,11 +533,11 @@ window.eliminarProducto = eliminarProducto;
 
 cargarFamilias();
 mostrarProductos();
-window.addEventListener("focus",mostrarProductos);
+window.addEventListener("focus",()=>{if(document.visibilityState==="visible") mostrarProductos().catch(console.error);});
 
 document
     .getElementById("buscar")
-    .addEventListener("input", mostrarProductos);
+    .addEventListener("input", ()=>mostrarProductos(false).catch(console.error));
 
 // ======================================================
 // ENVASES Y EMBALAJE: LISTA DEFINITIVA + PRECIOS DEL EXCEL
@@ -636,3 +643,5 @@ async function aplicarEnvasesExcel(){
  }
 }
 document.getElementById("aplicarEnvasesExcel")?.addEventListener("click",aplicarEnvasesExcel);
+
+avisoValoracion();
