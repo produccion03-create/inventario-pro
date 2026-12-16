@@ -1,29 +1,31 @@
-import {db,collection,getDocs,query,orderBy} from "./firebase.js";
-let movimientos=[];
+import {leerVista,barraLectura,vigente,fechaMovimiento} from "./vista-stock.js?v=20261216r1";
+import {paginador} from "./paginacion.js?v=20261216r1";
+let movimientos=[],vista=null,cargando=false,sumaSalidas=new Map();
 const buscar=document.getElementById("buscar");
 const tabla=document.getElementById("tablaTrazabilidad");
 const detalle=document.getElementById("listaMovimientos");
 const norm=v=>String(v||"").trim().toLowerCase();
 
-function fecha(f){try{return (f?.toDate?f.toDate():new Date(f)).toLocaleString("es-ES")}catch{return""}}
+function fecha(f){try{return fechaMovimiento(f).toLocaleString("es-ES")}catch{return""}}
 
 function codigoDe(e){return e.codigo||e.referencia||""}
-function salidasEntrada(id){
- return movimientos.filter(m=>m.tipo==="Salida"&&m.entradaOrigenId===id)
-   .reduce((s,m)=>s+Number(m.cantidad||0),0);
-}
+function salidasEntrada(id){return sumaSalidas.get(id)||0;}
 function coincide(m,q){
  if(!q)return true;
  return [m.codigo,m.referencia,m.producto,m.pcn,m.pvn].some(v=>norm(v).includes(q));
 }
+const pagEntradas=paginador(tabla.closest("table"),{repintar:pintar});
+const pagDetalle=paginador(detalle,{repintar:pintar});
+const barra=barraLectura(cargar);
 function pintar(){
  const q=norm(buscar.value);
  const entradas=movimientos.filter(m=>m.tipo==="Entrada"&&(m.pcn||m.pvn)&&coincide(m,q));
 
+ const visibles=pagEntradas.filas(entradas);
  if(!entradas.length){
    tabla.innerHTML='<tr><td colspan="8">No hay entradas que coincidan.</td></tr>';
  }else{
-   tabla.innerHTML=entradas.map(e=>{
+   tabla.innerHTML=visibles.map(e=>{
      const pedido=Number(e.cantidadPedida||0);
      const recibido=Number(e.cantidad||0);
      const salidas=salidasEntrada(e.id);
@@ -47,19 +49,27 @@ function pintar(){
    return q&&coincide(m,q);
  }).sort((a,b)=>(b.fecha?.seconds||0)-(a.fecha?.seconds||0));
 
+ const visiblesDetalle=pagDetalle.filas(datos);
  detalle.innerHTML=datos.length?`<table class="tabla-productos"><thead><tr><th>Fecha</th><th>Tipo</th><th>Código</th><th>PCN</th><th>PVN</th><th>Producto</th><th>Cantidad</th><th>Stock final</th></tr></thead><tbody>${
- datos.map(m=>`<tr><td>${fecha(m.fecha)}</td><td>${m.tipo||""}</td><td>${m.codigo||m.referencia||""}</td><td>${m.pcn||""}</td><td>${m.pvn||""}</td><td>${m.producto||""}</td><td>${Number(m.cantidad||0)}</td><td>${m.stockFinal??""}</td></tr>`).join("")
+ visiblesDetalle.map(m=>`<tr><td>${fecha(m.fecha)}</td><td>${m.tipo||""}</td><td>${m.codigo||m.referencia||""}</td><td>${m.pcn||""}</td><td>${m.pvn||""}</td><td>${m.producto||""}</td><td>${Number(m.cantidad||0)}</td><td>${m.stockFinal??""}</td></tr>`).join("")
  }</tbody></table>`:'No hay movimientos para mostrar.';
 }
-async function cargar(){
+async function cargar(forzar=false){
+ if(cargando||(!forzar&&vigente(vista)))return;
+ cargando=true;barra.inicio();
  try{
-   const datos=await getDocs(query(collection(db,"movimientos"),orderBy("fecha","desc")));
-   movimientos=datos.docs.map(d=>({id:d.id,...d.data()}));
+  const nueva=await leerVista("movimientos",{forzar});
+  if(nueva!==vista){
+   vista=nueva;
+   movimientos=[...nueva.filas].sort((a,b)=>(b.fecha?.seconds||0)-(a.fecha?.seconds||0));
+   sumaSalidas=new Map();
+   for(const m of movimientos)if(m.tipo==="Salida")sumaSalidas.set(m.entradaOrigenId,(sumaSalidas.get(m.entradaOrigenId)||0)+Number(m.cantidad||0));
    pintar();
- }catch(error){
-   console.error(error);
-   tabla.innerHTML='<tr><td colspan="8">Error cargando trazabilidad.</td></tr>';
- }
+  }
+  barra.fin(nueva);
+ }catch(e){console.error(e);barra.error(e);if(!vista)tabla.innerHTML='<tr><td colspan="8">Error cargando trazabilidad.</td></tr>';}
+ finally{cargando=false;}
 }
-buscar.addEventListener("input",pintar);
-cargar();
+let espera;
+buscar.addEventListener("input",()=>{clearTimeout(espera);espera=setTimeout(()=>{pagEntradas.reiniciar();pagDetalle.reiniciar();pintar();},120);});
+cargar();window.addEventListener("focus",()=>cargar());

@@ -5,9 +5,9 @@ import {
     addDoc,
     doc,
     setDoc
-} from "./firebase.js";
+} from "./firebase.js?v=20261216r1";
 
-import { INVENTARIO_AGOSTO_2026 } from "./inventario-agosto-2026.js?v=precios-20260921-2";
+import { INVENTARIO_AGOSTO_2026 } from "./inventario-agosto-2026.js?v=20261216r1";
 
 const btn = document.getElementById("btnImportar");
 const resumen = document.getElementById("resumenImportacion");

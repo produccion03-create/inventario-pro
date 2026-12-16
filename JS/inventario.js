@@ -1,4 +1,4 @@
-import {compararOrden,proveedorOrden} from "./orden-stock.js";
+import {compararOrden,proveedorOrden} from "./orden-stock.js?v=20261216r1";
 import {
     db,
     collection,
@@ -7,8 +7,8 @@ import {
     where,
     addDoc,
     serverTimestamp
-} from "./firebase.js";
-import {familiaDe} from "./familias.js";
+} from "./firebase.js?v=20261216r1";
+import {familiaDe} from "./familias.js?v=20261216r1";
 
 let productoActual = null;
 
@@ -32,17 +32,7 @@ async function encontrado(decodedText) {
 
     }
 
-    [...datos.docs].sort((a,b)=>compararOrden({...a.data(),id:a.id},{...b.data(),id:b.id})).forEach((documento)=>{
-
-        productoActual = {
-
-            id: documento.id,
-
-            ...documento.data()
-
-        };
-
-    });
+    productoActual = datos.docs.map(d=>({...d.data(),id:d.id})).sort(compararOrden).at(-1);
 
     document.getElementById("producto").innerHTML = `
 

@@ -1,70 +1,15 @@
-import {db,collection,getDocs} from "./firebase.js";
-import {familiaDe} from "./familias.js";
+import {leerVista,barraLectura,vigente} from "./vista-stock.js?v=20261216r1";
+import {paginador} from "./paginacion.js?v=20261216r1";
+import {familiaDe} from "./familias.js?v=20261216r1";
 
-import {numero as num,precioDe,avisoValoracion} from "./datos-stock.js?v=eva20261202";
+import {numero as num,productoActual,resumenInventario,avisoValoracion} from "./datos-stock.js?v=20261216r1";
 const norm=v=>String(v||"").trim().toUpperCase();
 
-async function cargarDashboard(){
- const [ps,ms]=await Promise.all([
-   getDocs(collection(db,"productos")),
-   getDocs(collection(db,"movimientos"))
- ]);
- const productos=ps.docs.map(d=>({id:d.id,...d.data()}));
- const movimientos=ms.docs.map(d=>({id:d.id,...d.data()}));
-
+function pintarStock(productos){
  const totalProductos=productos.length;
- const valorAlmacen=productos.reduce((s,p)=>s+num(p.stock)*precioDe(p),0);
-
- const stockBajo=productos.filter(p=>{
-   const stock=num(p.stock), minimo=num(p.stockMinimo ?? 5);
-   return p.categoria!=="Planchas de EVA" && stock>0 && stock<=minimo;
- }).length;
- const sinStock=productos.filter(p=>num(p.stock)===0).length;
- const stockCorrecto=Math.max(totalProductos-stockBajo-sinStock,0);
-
-
-
- // Mismo criterio que Informes: todos los productos actuales.
- // Valor de cada familia = suma de (stock × precio).
- const categorias={};
- productos.forEach(p=>{
-   const cat=familiaDe(p) || "Sin categoría";
-   if(!categorias[cat]) categorias[cat]={productos:0,stock:0,valor:0};
-   categorias[cat].productos++;
-   categorias[cat].stock+=num(p.stock);
-   categorias[cat].valor+=num(p.stock)*precioDe(p);
- });
-
- const entradas=movimientos.filter(m=>m.tipo==="Entrada"&&(m.pcn||m.pvn));
- const salidas=movimientos.filter(m=>m.tipo==="Salida");
-
- const salidaEntrada=id=>salidas.filter(s=>s.entradaOrigenId===id).reduce((a,s)=>a+num(s.cantidad),0);
-
- // Group order receipts by product + PCN + PVN to avoid counting the same ordered qty several times.
- const pedidos={};
- entradas.forEach(e=>{
-   const k=`${e.productoId||e.codigo}|${norm(e.pcn)}|${norm(e.pvn)}`;
-   if(!pedidos[k]) pedidos[k]={codigo:e.codigo||e.referencia||"",pcn:e.pcn||"",pvn:e.pvn||"",pedido:num(e.cantidadPedida),recibido:0};
-   pedidos[k].pedido=Math.max(pedidos[k].pedido,num(e.cantidadPedida));
-   pedidos[k].recibido+=num(e.cantidad);
- });
- const listaPedidos=Object.values(pedidos).map(p=>({...p,pendiente:Math.max(p.pedido-p.recibido,0)}));
- const pendientes=listaPedidos.filter(p=>p.pendiente>0);
- const pendienteRecibir=pendientes.reduce((s,p)=>s+p.pendiente,0);
-
- const disponibles=entradas.map(e=>{
-   const entro=num(e.cantidad),salio=salidaEntrada(e.id);
-   return {codigo:e.codigo||e.referencia||"",pcn:e.pcn||"",pvn:e.pvn||"",entro,salio,disponible:Math.max(entro-salio,0)};
- }).filter(x=>x.disponible>0);
- const disponibleEntradas=disponibles.reduce((s,x)=>s+x.disponible,0);
-
+ const {categorias,valorTotal:valorAlmacen}=resumenInventario(productos.map(productoActual));
  document.getElementById("totalProductos").textContent=totalProductos;
  document.getElementById("valorAlmacen").textContent=valorAlmacen.toLocaleString("es-ES",{style:"currency",currency:"EUR"});
- document.getElementById("pendienteRecibir").textContent=pendienteRecibir;
- document.getElementById("disponibleEntradas").textContent=disponibleEntradas;
-
-
-
  const listaCategorias=document.getElementById("listaCategorias");
  const ordenFamilias=["Stock de planchas","Envases y embalaje","Materias primas auxiliares","Stock de productos terminados"];
  const catsOrdenadas=Object.entries(categorias).sort((a,b)=>ordenFamilias.indexOf(a[0])-ordenFamilias.indexOf(b[0]));
@@ -93,14 +38,62 @@ async function cargarDashboard(){
    });
  }
 
- document.getElementById("tablaPendientes").innerHTML=pendientes.length?pendientes.map(p=>`<tr><td><b>${p.codigo}</b></td><td>${p.pcn}</td><td>${p.pvn}</td><td>${p.pedido}</td><td>${p.recibido}</td><td><b>${p.pendiente}</b></td></tr>`).join(""):'<tr><td colspan="6">✅ No hay pedidos pendientes.</td></tr>';
+ }
+let pendientes=[],disponibles=[];
+const periodoPendientes=paginador(document.getElementById("tablaPendientes").closest("table"),{repintar:pintarTablas});
+const periodoDisponibles=paginador(document.getElementById("tablaDisponibles").closest("table"),{repintar:pintarTablas});
+function pintarMovimientos(movimientos){
+ const entradas=movimientos.filter(m=>m.tipo==="Entrada"&&(m.pcn||m.pvn));
+ const salidas=movimientos.filter(m=>m.tipo==="Salida");
 
- document.getElementById("tablaDisponibles").innerHTML=disponibles.length?disponibles.map(x=>`<tr><td><b>${x.codigo}</b></td><td>${x.pcn}</td><td>${x.pvn}</td><td>${x.entro}</td><td>${x.salio}</td><td><b>${x.disponible}</b></td></tr>`).join(""):'<tr><td colspan="6">No hay material disponible de entradas.</td></tr>';
+ const sumaSalidas=new Map();
+ for(const x of salidas)sumaSalidas.set(x.entradaOrigenId,(sumaSalidas.get(x.entradaOrigenId)||0)+num(x.cantidad));
+ const salidaEntrada=id=>sumaSalidas.get(id)||0;
+
+ // Group order receipts by product + PCN + PVN to avoid counting the same ordered qty several times.
+ const pedidos={};
+ entradas.forEach(e=>{
+   const k=`${e.productoId||e.codigo}|${norm(e.pcn)}|${norm(e.pvn)}`;
+   if(!pedidos[k]) pedidos[k]={codigo:e.codigo||e.referencia||"",pcn:e.pcn||"",pvn:e.pvn||"",pedido:num(e.cantidadPedida),recibido:0};
+   pedidos[k].pedido=Math.max(pedidos[k].pedido,num(e.cantidadPedida));
+   pedidos[k].recibido+=num(e.cantidad);
+ });
+ const listaPedidos=Object.values(pedidos).map(p=>({...p,pendiente:Math.max(p.pedido-p.recibido,0)}));
+ pendientes=listaPedidos.filter(p=>p.pendiente>0);
+ const pendienteRecibir=pendientes.reduce((s,p)=>s+p.pendiente,0);
+
+ disponibles=entradas.map(e=>{
+   const entro=num(e.cantidad),salio=salidaEntrada(e.id);
+   return {codigo:e.codigo||e.referencia||"",pcn:e.pcn||"",pvn:e.pvn||"",entro,salio,disponible:Math.max(entro-salio,0)};
+ }).filter(x=>x.disponible>0);
+ const disponibleEntradas=disponibles.reduce((s,x)=>s+x.disponible,0);
+
+
+ document.getElementById("pendienteRecibir").textContent=pendienteRecibir;
+ document.getElementById("disponibleEntradas").textContent=disponibleEntradas;
+ pintarTablas();
 }
-const refrescar=()=>cargarDashboard().catch(e=>{console.error(e);alert("Error al cargar el Dashboard");});
-let ultimaCarga=0, cargando=false;
-async function refrescoControlado(){if(cargando)return; cargando=true; ultimaCarga=Date.now();try{await refrescar();}finally{cargando=false;}}
-refrescoControlado();
-window.addEventListener("focus",()=>{if(Date.now()-ultimaCarga>=60000)refrescoControlado();});
+function pintarTablas(){
+ const visiblesPendientes=periodoPendientes.filas(pendientes),visiblesDisponibles=periodoDisponibles.filas(disponibles);
+ document.getElementById("tablaPendientes").innerHTML=pendientes.length?visiblesPendientes.map(p=>`<tr><td><b>${p.codigo}</b></td><td>${p.pcn}</td><td>${p.pvn}</td><td>${p.pedido}</td><td>${p.recibido}</td><td><b>${p.pendiente}</b></td></tr>`).join(""):'<tr><td colspan="6">✅ No hay pedidos pendientes.</td></tr>';
 
+ document.getElementById("tablaDisponibles").innerHTML=disponibles.length?visiblesDisponibles.map(x=>`<tr><td><b>${x.codigo}</b></td><td>${x.pcn}</td><td>${x.pvn}</td><td>${x.entro}</td><td>${x.salio}</td><td><b>${x.disponible}</b></td></tr>`).join(""):'<tr><td colspan="6">No hay material disponible de entradas.</td></tr>';
+}
+let stockVista=null, movimientosVista=null,cargando=false;
+const barra=barraLectura(refrescar);
+async function refrescar(forzar=false){
+ if(cargando)return;
+ if(!forzar&&vigente(stockVista)&&vigente(movimientosVista))return;
+ cargando=true;barra.inicio();
+ try{
+  await Promise.all([
+   leerVista("productos",{forzar}).then(v=>{if(v!==stockVista){pintarStock(v.filas);stockVista=v;}}),
+   leerVista("movimientos",{forzar}).then(v=>{if(v!==movimientosVista){pintarMovimientos(v.filas);movimientosVista=v;}})
+  ]);
+  barra.fin(stockVista.fecha<=movimientosVista.fecha?stockVista:movimientosVista);
+ }catch(e){console.error(e);barra.error(e);}
+ finally{cargando=false;}
+}
+refrescar();
+window.addEventListener("focus",()=>refrescar());
 avisoValoracion();

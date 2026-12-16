@@ -1,7 +1,10 @@
-import {compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js";
-import {precioBase,precioRecuento,numero,avisoValoracion} from "./datos-stock.js?v=eva20261202";
-import {db,collection,getDocs,getDoc,query,where,doc,setDoc,serverTimestamp} from "./firebase.js";
-import {FAMILIAS,familiaDe,normalizarFamilia} from "./familias.js";
+import {leerVista} from "./vista-stock.js?v=20261216r1";
+import {getDocsFromServer,getDocFromServer} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {cargarPDF} from "./exportaciones.js?v=20261216r1";
+import {invalidarFicha,compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js?v=20261216r1";
+import {precioBase,precioRecuento,numero,avisoValoracion} from "./datos-stock.js?v=20261216r1";
+import {db,collection,getDocs,getDoc,query,where,doc,setDoc,serverTimestamp} from "./firebase.js?v=20261216r1";
+import {FAMILIAS,familiaDe,normalizarFamilia} from "./familias.js?v=20261216r1";
 const familiaSelect=document.getElementById("familia"),mesSelect=document.getElementById("mesRevision"),tbody=document.getElementById("tablaRevision"),resumen=document.getElementById("resumen");
 let productos=[],revisiones=new Map();
 const ahora=new Date(),mesActual=`${ahora.getFullYear()}-${String(ahora.getMonth()+1).padStart(2,"0")}`;
@@ -11,8 +14,8 @@ const t=v=>String(v??"").trim(), n=numero;
 function esc(v){return t(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;")}
 async function cargarDatos(){
  const anterior=familiaSelect.value;
- const [ps,rs]=await Promise.all([getDocs(collection(db,"productos")),getDocs(query(collection(db,"revisionesStock"),where("mes","==",mesElegido())))]);
- productos=ps.docs.map(d=>({id:d.id,...d.data()})).filter(p=>FAMILIAS.includes(familiaDe(p)));
+ const [ps,rs]=await Promise.all([leerVista("productos",{forzar:true}),getDocsFromServer(query(collection(db,"revisionesStock"),where("mes","==",mesElegido())))]);
+ productos=ps.filas.map(p=>({...p})).filter(p=>FAMILIAS.includes(familiaDe(p)));
  revisiones.clear();rs.forEach(d=>{const r=d.data();if(r.mes===mesElegido()&&r.productoId)revisiones.set(r.productoId,r)});
  familiaSelect.innerHTML='<option value="">Selecciona una familia...</option>';
  FAMILIAS.forEach(f=>{const c=productos.filter(p=>familiaDe(p)===f).length;if(c){const o=document.createElement("option");o.value=f;o.textContent=`${f} (${c})`;familiaSelect.appendChild(o)}});
@@ -27,8 +30,8 @@ function render(){
 }
 async function guardar(tr,ok=true){
  const p=productos.find(x=>x.id===tr.dataset.id),input=tr.querySelector(".stock-fisico"),check=tr.querySelector(".check-revisado"),estado=tr.querySelector(".estado"),dif=tr.querySelector(".diferencia");
- const cierre=await getDoc(doc(db,"cierresInventario",mesElegido())); if(cierre.exists()&&cierre.data().cerrado){alert("Mes cerrado: no se puede modificar el recuento.");render();return;}
- const actual=await getDoc(doc(db,"productos",p.id));if(!actual.exists()){alert("Producto no encontrado");return;} Object.assign(p,actual.data());
+ const cierre=await getDocFromServer(doc(db,"cierresInventario",mesElegido())); if(cierre.exists()&&cierre.data().cerrado){alert("Mes cerrado: no se puede modificar el recuento.");render();return;}
+ const actual=await getDocFromServer(doc(db,"productos",p.id));if(!actual.exists()){alert("Producto no encontrado");return;} Object.assign(p,actual.data());invalidarFicha(p);
  if(input.value===""){if(ok){alert("Introduce el stock físico.");check.checked=false;input.focus()}return}
  const fisico=Number(input.value);if(!Number.isFinite(fisico)||fisico<0){alert("Stock físico no válido.");check.checked=false;return}
  tr.classList.add("guardando");estado.textContent="Guardando...";
@@ -38,7 +41,7 @@ async function guardar(tr,ok=true){
 mesSelect.addEventListener("change",async()=>{
  const familiaAnterior=familiaSelect.value;
  revisiones.clear();
- const rs=await getDocs(query(collection(db,"revisionesStock"),where("mes","==",mesElegido())));
+ const rs=await getDocsFromServer(query(collection(db,"revisionesStock"),where("mes","==",mesElegido())));
  rs.forEach(d=>{const r=d.data();if(r.mes===mesElegido()&&r.productoId)revisiones.set(r.productoId,r)});
  if(familiaAnterior) familiaSelect.value=familiaAnterior;
  render();
@@ -53,7 +56,7 @@ cargarDatos().catch(e=>{console.error(e);tbody.innerHTML=`<tr><td colspan="12">E
 // Exportación de solo lectura: consulta directamente los recuentos persistidos.
 async function exportar(tipo){
  const m=mesElegido(),f=familiaSelect.value;if(!f)return alert("Selecciona una familia.");
- const rs=await getDocs(query(collection(db,"revisionesStock"),where("mes","==",mesElegido())));
+ const rs=await getDocsFromServer(query(collection(db,"revisionesStock"),where("mes","==",mesElegido())));
  const registros=rs.docs.map(d=>d.data()).filter(r=>r.mes===m&&normalizarFamilia(r.familia)===f&&r.productoId);
  const ids=new Set();for(const r of registros){if(ids.has(r.productoId))throw Error("Revisiones duplicadas: no se puede generar un informe fiable.");ids.add(r.productoId);}
  const mapa=new Map(registros.map(r=>[r.productoId,r]));
@@ -68,7 +71,7 @@ async function exportar(tipo){
  const q=v=>'"'+String(typeof v==="number"?String(v).replace(".",","):v??"").replaceAll('"','""')+'"';
  const csv='\uFEFF'+[["Mes","Familia",...head],...filas.map(r=>[m,f,...r])].map(r=>r.map(q).join(";")).join("\r\n");
  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=nombre+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
- }else{const pdf=new window.jspdf.jsPDF({orientation:"landscape",format:"a3"});pdf.text(`Revisión de stock - ${m} - ${f}`,10,15);pdf.setFontSize(10);pdf.text("Datos guardados. Campos vacíos: sin dato histórico. No modifica existencias.",10,22);pdf.autoTable({startY:28,head:[head],body:filas.map(r=>r.map(v=>typeof v==="number"?String(Math.round(v*1000000)/1000000):v)),styles:{fontSize:8,cellPadding:1.5}});pdf.save(nombre+".pdf");}
+ }else{await cargarPDF();const pdf=new window.jspdf.jsPDF({orientation:"landscape",format:"a3"});pdf.text(`Revisión de stock - ${m} - ${f}`,10,15);pdf.setFontSize(10);pdf.text("Datos guardados. Campos vacíos: sin dato histórico. No modifica existencias.",10,22);pdf.autoTable({startY:28,head:[head],body:filas.map(r=>r.map(v=>typeof v==="number"?String(Math.round(v*1000000)/1000000):v)),styles:{fontSize:8,cellPadding:1.5}});pdf.save(nombre+".pdf");}
 }
 for(const [id,tipo] of [["exportPDF","pdf"],["exportCSV","csv"]])document.getElementById(id).onclick=()=>exportar(tipo).catch(e=>alert("Error de exportación: "+e.message));
 

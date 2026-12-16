@@ -6,7 +6,7 @@ import {
     updateDoc,
     query,
     where
-} from "./firebase.js";
+} from "./firebase.js?v=20261216r1";
 
 async function cargarDiferencias() {
 

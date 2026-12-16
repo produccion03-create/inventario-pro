@@ -1,4 +1,4 @@
-import {precioDe,pendienteValor} from "./datos-stock.js?v=eva20261202";
+import {precioDe,pendienteValor} from "./datos-stock.js?v=20261216r1";
 import {
     db,
     collection,
@@ -9,8 +9,8 @@ import {
     doc,
     updateDoc,
     serverTimestamp
-} from "./firebase.js";
-import {familiaDe} from "./familias.js";
+} from "./firebase.js?v=20261216r1";
+import {familiaDe} from "./familias.js?v=20261216r1";
 
 let productoActual = null;
 let documentoActual = null;

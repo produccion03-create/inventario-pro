@@ -6,8 +6,8 @@ import {
     updateDoc,
     addDoc,
     serverTimestamp
-} from "./firebase.js";
-import {familiaDe} from "./familias.js";
+} from "./firebase.js?v=20261216r1";
+import {familiaDe} from "./familias.js?v=20261216r1";
 
 const entradaOrigen = document.getElementById("entradaOrigen");
 const disponibleEntrada = document.getElementById("disponibleEntrada");
@@ -18,6 +18,7 @@ const tabla = document.getElementById("tablaEntradasSalida");
 
 let productos = [];
 let movimientos = [];
+let sumaSalidas=new Map();
 let entradas = [];
 let entradaSeleccionada = null;
 
@@ -28,11 +29,7 @@ function claveEntrada(m){
     return m.id;
 }
 
-function salidasDeEntrada(entradaId){
-    return movimientos
-        .filter(m => m.tipo === "Salida" && m.entradaOrigenId === entradaId)
-        .reduce((s,m) => s + Number(m.cantidad || 0), 0);
-}
+function salidasDeEntrada(entradaId){return sumaSalidas.get(entradaId)||0;}
 
 function disponibleDeEntrada(e){
     return Math.max(Number(e.cantidad || 0) - salidasDeEntrada(e.id), 0);
@@ -96,6 +93,8 @@ async function cargar(){
 
     productos = ps.docs.map(d => ({id:d.id,...d.data()}));
     movimientos = ms.docs.map(d => ({id:d.id,...d.data()}));
+    sumaSalidas=new Map();
+    for(const m of movimientos)if(m.tipo==="Salida")sumaSalidas.set(m.entradaOrigenId,(sumaSalidas.get(m.entradaOrigenId)||0)+Number(m.cantidad||0));
 
     actualizarSelector();
 }

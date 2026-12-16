@@ -5,16 +5,17 @@ import {
 import {
     getFirestore,
     collection,
-    addDoc,
+    addDoc as firebaseAddDoc,
     getDoc,
     getDocs,
+    getDocsFromServer,
     query,
     where,
     orderBy,
     doc,
-    updateDoc,
-    deleteDoc,
-    setDoc,
+    updateDoc as firebaseUpdateDoc,
+    deleteDoc as firebaseDeleteDoc,
+    setDoc as firebaseSetDoc,
     serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -72,6 +73,20 @@ const autenticacion = signInAnonymously(auth)
     });
 
 
+// Invalidación tras cambios confirmados; las pantallas de escritura siguen usando Firestore.
+function invalidarSiStock(ref){
+    const nombre=ref?.path?.split("/")[0];
+    if(nombre!=="productos"&&nombre!=="movimientos")return;
+    invalidarVistasStock();
+}
+export function invalidarVistasStock(){
+    try{localStorage.setItem("inventarioStockActualizado",Date.now()+":"+Math.random());}catch{}
+}
+async function addDoc(...args){const r=await firebaseAddDoc(...args);invalidarSiStock(args[0]);return r;}
+async function updateDoc(...args){const r=await firebaseUpdateDoc(...args);invalidarSiStock(args[0]);return r;}
+async function deleteDoc(...args){const r=await firebaseDeleteDoc(...args);invalidarSiStock(args[0]);return r;}
+async function setDoc(...args){const r=await firebaseSetDoc(...args);invalidarSiStock(args[0]);return r;}
+
 export {
     db,
     auth,
@@ -81,6 +96,7 @@ export {
     addDoc,
     getDoc,
     getDocs,
+    getDocsFromServer,
     query,
     where,
     orderBy,

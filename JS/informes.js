@@ -1,11 +1,8 @@
-import {compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js";
-import {productoActual,avisoValoracion} from "./datos-stock.js?v=eva20261202";
-import {
-    db,
-    collection,
-    getDocs
-} from "./firebase.js";
-import {familiaDe} from "./familias.js";
+import {leerVista,vigente,barraLectura,fechaMovimiento} from "./vista-stock.js?v=20261216r1";
+import {cargarPDF,cargarExcel} from "./exportaciones.js?v=20261216r1";
+import {compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js?v=20261216r1";
+import {productoActual,resumenInventario,avisoValoracion} from "./datos-stock.js?v=20261216r1";
+import {familiaDe} from "./familias.js?v=20261216r1";
 
 
 let productos = [];
@@ -16,56 +13,42 @@ let movimientos = [];
 // CARGAR DATOS
 // ==========================
 
-async function cargarDatos(){
-
-    try{
-
-        const [productosDB, movimientosDB] = await Promise.all([
-
-            getDocs(collection(db,"productos")),
-
-            getDocs(collection(db,"movimientos"))
-
-        ]);
-
-
-        productos=[];
-
-        movimientos=[];
-
-
-        productosDB.forEach(doc=>{
-
-            productos.push(productoActual({ ...doc.data(), id:doc.id }));
-
-        });
-
-
-        movimientosDB.forEach(doc=>{
-
-            movimientos.push({
-                id:doc.id,
-                ...doc.data()
-            });
-
-        });
-
-
-        productos.sort(compararOrden);
-        generarInforme();
-
-
-    }catch(error){
-
-        console.error(error);
-
-    }
-
+let stockVista=null,movimientosVista=null,cargando=false;
+const barra=barraLectura(cargarDatos);
+function usarStock(v){
+ if(v!==stockVista){
+  productos=v.filas.map(productoActual).sort(compararOrden);
+  stockVista=v;
+  generarInforme();
+ }
 }
-
-
-
-
+async function cargarDatos(forzar=false){
+ if(cargando)return;
+ if(!forzar&&vigente(stockVista)&&vigente(movimientosVista))return;
+ cargando=true;barra.inicio();
+ try{
+  await Promise.all([
+   leerVista("productos",{forzar}).then(usarStock),
+   leerVista("movimientos",{forzar}).then(v=>{
+    if(v!==movimientosVista){
+     movimientos=v.filas;movimientosVista=v;
+     if(window.Chart){crearGraficoMovimientos();crearGraficoProductosMovidos();}
+    }
+   })
+  ]);
+  barra.fin(stockVista.fecha<=movimientosVista.fecha?stockVista:movimientosVista);
+ }catch(e){console.error(e);barra.error(e);}finally{cargando=false;}
+}
+async function prepararExportacion(tipo,boton){
+ boton.disabled=true;
+ try{
+  const [v]=await Promise.all([leerVista("productos",{forzar:true}),tipo==="pdf"?cargarPDF():cargarExcel()]);
+  usarStock(v);
+  if(movimientosVista)barra.fin(v.fecha<=movimientosVista.fecha?v:movimientosVista);
+  return true;
+ }catch(e){alert("No se pudo comprobar el stock o cargar la exportación: "+e.message);return false;}
+ finally{boton.disabled=false;}
+}
 
 // ==========================
 // INFORME GENERAL
@@ -75,69 +58,7 @@ async function cargarDatos(){
 function generarInforme(){
 
 
-    let valorTotal=0;
-
-    let unidades=0;
-
-    let bajo=0;
-
-    let sin=0;
-
-
-    const categorias={};
-
-
-    productos.forEach(p=>{
-
-
-        const stock=Number(p.stock)||0;
-
-        const precio=Number(p.precio)||0;
-
-        const minimo=Number(p.stockMinimo ?? 5);
-
-
-        unidades+=stock;
-
-        valorTotal+=stock*precio;
-
-
-        if(stock===0){
-
-            sin++;
-
-        }
-
-
-        if(stock>0 && stock<=minimo){
-
-            bajo++;
-
-        }
-
-
-        const cat=familiaDe(p) || "Sin categoría";
-
-
-        if(!categorias[cat]){
-
-            categorias[cat]={
-                cantidad:0,
-                valor:0
-            };
-
-        }
-
-
-        categorias[cat].cantidad++;
-
-        categorias[cat].valor += stock*precio;
-
-
-    });
-
-
-
+    const {valorTotal,unidades,bajo,sin,categorias}=resumenInventario(productos);
 
     document.getElementById("totalProductos").textContent=
     productos.length;
@@ -164,13 +85,7 @@ function generarInforme(){
 
 
 
-    crearGraficoCategorias(categorias);
-
-    crearGraficoValor(categorias);
-
-    crearGraficoMovimientos();
-
-    crearGraficoProductosMovidos();
+    if(window.Chart){crearGraficoCategorias(categorias);crearGraficoValor(categorias);}
 
 
     mostrarListados(categorias);
@@ -292,10 +207,9 @@ function crearGraficoMovimientos(){
     movimientos.forEach(m=>{
 
 
-        if(!m.fecha?.toDate)return;
-
-
-        const fecha=m.fecha.toDate();
+        if(!m.fecha)return;
+        const fecha=fechaMovimiento(m.fecha);
+        if(!Number.isFinite(fecha.getTime()))return;
 
 
         const mes=
@@ -543,8 +457,9 @@ function nombreExportacion(prefijo){
 
 
 document.getElementById("exportarCSV")
-?.addEventListener("click",()=>{
-
+?.addEventListener("click",async e=>{
+ const boton=e.currentTarget;
+ if(!await prepararExportacion("excel",boton))return;
  const seleccion=productosExportacion();
  if(!seleccion.length){alert("No hay productos en la familia seleccionada.");return;}
 
@@ -583,8 +498,9 @@ document.getElementById("exportarCSV")
 
 
 document.getElementById("exportarPDF")
-?.addEventListener("click",()=>{
-
+?.addEventListener("click",async e=>{
+ const boton=e.currentTarget;
+ if(!await prepararExportacion("pdf",boton))return;
  const seleccion=productosExportacion();
  if(!seleccion.length){alert("No hay productos en la familia seleccionada.");return;}
 
@@ -616,8 +532,6 @@ document.getElementById("exportarPDF")
 });
 
 
-let ultimaCarga=0, cargando=false;
-async function refrescoControlado(){if(cargando)return; cargando=true; ultimaCarga=Date.now();try{await cargarDatos();}finally{cargando=false;}}
-refrescoControlado();
-window.addEventListener("focus",()=>{if(Date.now()-ultimaCarga>=60000)refrescoControlado();});
+cargarDatos();
+window.addEventListener("focus",()=>cargarDatos());
 avisoValoracion();

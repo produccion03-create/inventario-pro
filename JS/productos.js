@@ -1,5 +1,8 @@
-import {compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js";
-import {precioDe,numero,precioBase,rendimiento,pendienteValor,avisoValoracion} from "./datos-stock.js?v=eva20261202";
+import {leerVista,vigente,barraLectura} from "./vista-stock.js?v=20261216r1";
+import {paginador} from "./paginacion.js?v=20261216r1";
+import {getDocsFromServer,getDocFromServer} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js?v=20261216r1";
+import {precioDe,numero,precioBase,rendimiento,pendienteValor,avisoValoracion} from "./datos-stock.js?v=20261216r1";
 console.log("PRODUCTOS.JS CARGADO");
 
 import {
@@ -10,8 +13,8 @@ import {
     doc,
     updateDoc,
     deleteDoc
-} from "./firebase.js";
-import {FAMILIAS, normalizarFamilia, familiaDe} from "./familias.js";
+} from "./firebase.js?v=20261216r1";
+import {FAMILIAS, normalizarFamilia, familiaDe} from "./familias.js?v=20261216r1";
 
 function familiaCanonica(valor){ return normalizarFamilia(valor); }
 
@@ -96,7 +99,7 @@ document.getElementById("color").value="";
         document.getElementById("formato").value = "";
 
         cargarFamilias();
-mostrarProductos();
+mostrarProductos(true,true);
 
     } catch (error) {
 
@@ -108,7 +111,7 @@ mostrarProductos();
 }
 
 async function normalizarProductosGuardados(){
-    const datos=await getDocs(collection(db,"productos"));
+    const datos=await getDocsFromServer(collection(db,"productos"));
     const tareas=[];
     datos.forEach(d=>{
         const p=d.data();
@@ -124,22 +127,33 @@ async function normalizarProductosGuardados(){
 // MOSTRAR PRODUCTOS
 // ==========================
 
-let datosProductos=null, cargaProductos=null;
-async function mostrarProductos(recargar=true) {
-
-    const lista = document.getElementById("lista");
-
-    if(recargar || !datosProductos){
-        if(!cargaProductos) cargaProductos=getDocs(collection(db,"productos")).then(d=>{datosProductos=d;return d;}).finally(()=>{cargaProductos=null;});
-        await cargaProductos;
-    }
-    const datos=datosProductos;
-
-    const texto = document
-        .getElementById("buscar")
-        .value
-        .toLowerCase();
-
+let datosProductos=[],ultimaVista=null,cargaProductos=null;
+const barra=barraLectura(forzar=>mostrarProductos(true,forzar));
+const lista=document.getElementById("lista");
+const paginas=paginador(lista,{repintar:()=>pintarProductos()});
+async function mostrarProductos(recargar=true,forzar=false) {
+ if(!recargar){pintarProductos();return;}
+ if(cargaProductos)return cargaProductos;
+ if(!forzar&&vigente(ultimaVista))return;
+ barra.inicio();
+ cargaProductos=(async()=>{
+  try{
+   const vista=await leerVista("productos",{forzar});
+   if(vista!==ultimaVista){
+    datosProductos=[...vista.filas].sort(compararOrden);
+    ultimaVista=vista;
+    pintarProductos();
+   }
+   barra.fin(vista);
+  }catch(e){console.error(e);barra.error(e);}
+ })();
+ try{await cargaProductos;}finally{cargaProductos=null;}
+}
+function pintarProductos(){
+    const texto=document.getElementById("buscar").value.trim().toLowerCase();
+    const datos=paginas.filas(datosProductos.filter(p=>[
+      p.nombre,p.codigo,p.referencia,familiaDe(p),...camposArticulo(p)
+    ].some(v=>String(v??"").toLowerCase().includes(texto))));
     let tabla = `
 
 <table class="tabla-productos">
@@ -170,25 +184,7 @@ async function mostrarProductos(recargar=true) {
 
 `;
 
-    [...datos.docs].sort((a,b)=>compararOrden({...a.data(),id:a.id},{...b.data(),id:b.id})).forEach((documento) => {
-
-        const p = documento.data();
-
-        const nombre = (p.nombre || "").toLowerCase();
-        const codigo = (p.codigo || "").toLowerCase();
-        const categoria = familiaDe(p).toLowerCase();
-
-        if (
-
-            !nombre.includes(texto) &&
-            !codigo.includes(texto) &&
-            !categoria.includes(texto)
-
-        ) {
-
-            return;
-
-        }
+    datos.forEach((p) => {
 
         const stock = numero(p.stock);
         const minimo = Number(p.stockMinimo ?? 5);
@@ -236,13 +232,13 @@ ${celdasArticulo(p)}<td>${familiaDe(p)}</td>
 
 <td>
 
-<button onclick="editarProducto('${documento.id}')">
+<button onclick="editarProducto('${p.id}')">
 
 ✏️
 
 </button>
 
-<button onclick="eliminarProducto('${documento.id}')">
+<button onclick="eliminarProducto('${p.id}')">
 
 🗑️
 
@@ -274,13 +270,10 @@ ${celdasArticulo(p)}<td>${familiaDe(p)}</td>
 
 async function editarProducto(id) {
 
-    const datos = await getDocs(collection(db, "productos"));
-
-    datos.forEach((documento) => {
-
-        if (documento.id === id) {
-
-            const p = documento.data();
+    try {
+        const documento = await getDocFromServer(doc(db,"productos",id));
+        if (!documento.exists()) return alert("Producto no encontrado.");
+        const p = documento.data();
 
             document.getElementById("editarId").value = id;
             document.getElementById("editarCodigo").value = p.codigo;
@@ -302,9 +295,7 @@ document.getElementById("editarFormato").value=ficha[6];
 
             document.getElementById("modalEditar").style.display = "flex";
 
-        }
-
-    });
+    } catch(error) { console.error(error); alert("No se pudo consultar el producto: "+error.message); }
 
 }
 
@@ -350,7 +341,7 @@ color:document.getElementById("editarColor").value.trim(),
 
         cerrarModal();
 
-        mostrarProductos();
+        mostrarProductos(true,true);
 
     } catch (error) {
 
@@ -386,7 +377,7 @@ async function eliminarProducto(id) {
 
         alert("🗑️ Producto eliminado");
 
-        mostrarProductos();
+        mostrarProductos(true,true);
 
     } catch (error) {
 
@@ -425,7 +416,7 @@ async function analizarDuplicadosManual(){
     borrar.disabled=true;
 
     try{
-        const snap=await getDocs(collection(db,"productos"));
+        const snap=await getDocsFromServer(collection(db,"productos"));
         const grupos=new Map();
 
         snap.forEach(d=>{
@@ -509,7 +500,7 @@ async function eliminarDuplicadosSeleccionados(){
         await Promise.all(checks.map(c=>deleteDoc(doc(db,"productos",c.dataset.id))));
         alert(`✅ Eliminados ${checks.length} registro(s) seleccionados.`);
         await normalizarProductosGuardados();
-        await mostrarProductos();
+        await mostrarProductos(true,true);
         await analizarDuplicadosManual();
     }catch(e){
         console.error(e);
@@ -532,12 +523,11 @@ window.eliminarProducto = eliminarProducto;
 // ==========================
 
 cargarFamilias();
-mostrarProductos();
+mostrarProductos().catch(console.error);
 window.addEventListener("focus",()=>{if(document.visibilityState==="visible") mostrarProductos().catch(console.error);});
 
-document
-    .getElementById("buscar")
-    .addEventListener("input", ()=>mostrarProductos(false).catch(console.error));
+let esperaBusqueda;
+document.getElementById("buscar").addEventListener("input",()=>{clearTimeout(esperaBusqueda);esperaBusqueda=setTimeout(()=>{paginas.reiniciar();pintarProductos();},120);});
 
 // ======================================================
 // ENVASES Y EMBALAJE: LISTA DEFINITIVA + PRECIOS DEL EXCEL
@@ -587,7 +577,7 @@ async function aplicarEnvasesExcel(){
  if(!confirm("Se modificará SOLO Envases y embalaje: se conservará el stock actual, se pondrán los precios del Excel y se eliminarán duplicados/sobrantes. ¿Continuar?")) return;
  out.innerHTML="Aplicando el Excel de Envases y embalaje...";
  try{
-   const snap=await getDocs(collection(db,"productos"));
+   const snap=await getDocsFromServer(collection(db,"productos"));
    const actuales=snap.docs.map(d=>({id:d.id,...d.data()}))
       .filter(p=>familiaDe(p)==="Envases y embalaje");
 
@@ -628,7 +618,7 @@ async function aplicarEnvasesExcel(){
    // Elimina duplicados y sobrantes SOLO de esta familia.
    await Promise.all(borrar.map(p=>deleteDoc(doc(db,"productos",p.id))));
 
-   await mostrarProductos();
+   await mostrarProductos(true,true);
 
    const valor=conservar.reduce((s,x)=>s+(Number(x.p.stock)||0)*(Number(x.it.precio)||0),0);
    out.innerHTML=`<strong>✅ Envases y embalaje corregido.</strong><br>
