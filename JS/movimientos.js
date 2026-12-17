@@ -1,5 +1,5 @@
-import {leerVista,barraLectura,vigente,fechaMovimiento} from "./vista-stock.js?v=20261216r1";
-import {paginador} from "./paginacion.js?v=20261216r1";
+import {leerVista,barraLectura,vigente,fechaMovimiento} from "./vista-stock.js?v=20261217r4";
+import {paginador} from "./paginacion.js?v=20261217r4";
 let movimientos=[],vista=null,cargando=false,sumaSalidas=new Map();
 const buscar=document.getElementById("buscar");
 const tabla=document.getElementById("tablaTrazabilidad");

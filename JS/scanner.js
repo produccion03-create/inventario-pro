@@ -1,4 +1,4 @@
-import {precioDe,pendienteValor} from "./datos-stock.js?v=20261216r1";
+import {precioDe,pendienteValor} from "./datos-stock.js?v=20261217r4";
 import {
     db,
     collection,
@@ -9,8 +9,8 @@ import {
     doc,
     updateDoc,
     serverTimestamp
-} from "./firebase.js?v=20261216r1";
-import {familiaDe} from "./familias.js?v=20261216r1";
+} from "./firebase.js?v=20261217r4";
+import {familiaDe} from "./familias.js?v=20261217r4";
 
 let productoActual = null;
 let documentoActual = null;
@@ -107,13 +107,13 @@ function mostrarProducto() {
 
         <p><b>⚠️ Stock mínimo:</b> ${minimo}</p>
 
-        <p><b>💰 Precio:</b> ${pendienteValor(productoActual)?"Pendiente":precioDe(productoActual).toFixed(4)+" €"}</p>
+        <p><b>💰 Precio:</b> ${pendienteValor(productoActual)?"Sin valoración":precioDe(productoActual).toFixed(4)+" €"}</p>
 
         <p>
 
             <b>💵 Valor stock:</b>
 
-            ${pendienteValor(productoActual)?"Pendiente":(Number(productoActual.stock)*precioDe(productoActual)).toFixed(2)+" €"}
+            ${pendienteValor(productoActual)?"Sin valoración":(Number(productoActual.stock)*precioDe(productoActual)).toFixed(2)+" €"}
 
         </p>
 

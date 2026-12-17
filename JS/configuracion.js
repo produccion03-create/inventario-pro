@@ -5,7 +5,7 @@ import {
     setDoc,
     collection,
     getDocs
-} from "./firebase.js?v=20261216r1";
+} from "./firebase.js?v=20261217r4";
 
 
 const empresa =

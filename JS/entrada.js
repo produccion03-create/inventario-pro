@@ -1,6 +1,6 @@
-import {compararOrden,proveedorOrden} from "./orden-stock.js?v=20261216r1";
-import {db,collection,getDocs,doc,updateDoc,addDoc,serverTimestamp} from "./firebase.js?v=20261216r1";
-import {familiaDe} from "./familias.js?v=20261216r1";
+import {compararOrden,proveedorOrden} from "./orden-stock.js?v=20261217r4";
+import {db,collection,getDocs,doc,updateDoc,addDoc,serverTimestamp} from "./firebase.js?v=20261217r4";
+import {familiaDe} from "./familias.js?v=20261217r4";
 
 const producto=document.getElementById("producto");
 const buscadorProducto=document.getElementById("buscadorProducto");

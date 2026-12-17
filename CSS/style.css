@@ -2098,3 +2098,20 @@ border:1px solid #ddd;
 
 
 }
+.estado-lectura{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px;margin:6px 0 15px;color:#475569}
+.estado-lectura button,.paginacion-stock button{font:inherit;font-weight:600;background:#eff6ff;color:#1d4ed8;padding:7px 12px;border:1px solid #bfdbfe;border-radius:6px;cursor:pointer}
+.estado-lectura button:disabled,.paginacion-stock button:disabled{opacity:.5;cursor:default}
+.paginacion-stock{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0;font-size:13px;color:#475569}
+
+.paginacion-stock[hidden]{display:none}
+
+.aviso-valoracion{font-size:13px;color:#475569;margin:8px 0 12px;line-height:1.45}
+
+.dashboard-filtros{display:flex;align-items:end;gap:14px;flex-wrap:wrap}
+.dashboard-filtros label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:#334155}
+.dashboard-filtros select,.dashboard-filtros input{font:inherit;padding:9px 12px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;min-width:160px}
+.dashboard-selector #estadoRecuento{margin:10px 0 0;font-size:13px;color:#475569}
+.dashboard-principal{margin:12px 0 18px}
+#estadoMovimientos{font-size:13px;color:#475569;margin:8px 0 0}
+#filtroMesDashboard[hidden]{display:none}
+@media(max-width:600px){.dashboard-principal{grid-template-columns:1fr!important}}

@@ -1,5 +1,5 @@
 // Caché breve de consultas de SOLO LECTURA. Nunca se usa para autorizar escrituras.
-import {autenticacion,auth,db,collection,getDocsFromServer} from "./firebase.js?v=20261216r1";
+import {autenticacion,auth,db,collection,getDocsFromServer} from "./firebase.js?v=20261217r4";
 const TTL=60000, prefijo="inventario-vista-v1:", memoria=new Map(), solicitudes=new Map();
 const recarga=globalThis.performance?.getEntriesByType?.("navigation")?.[0]?.type==="reload";
 const consultadas=new Set();

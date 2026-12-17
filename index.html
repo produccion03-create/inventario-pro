@@ -18,7 +18,7 @@
         rel="stylesheet"
     >
 
-    <link rel="stylesheet" href="CSS/style.css?v=20261216r1">
+    <link rel="stylesheet" href="CSS/style.css?v=20261217r4">
 
 </head>
 
@@ -121,11 +121,32 @@
 
         <div class="app">
 
-<div class="dashboard" style="grid-template-columns:repeat(4,minmax(150px,1fr));gap:12px">
-<div class="card card-productos" style="padding:14px;min-height:auto"><h3>📦 Productos</h3><span id="totalProductos">—</span><p>Referencias registradas</p></div>
-<div class="card card-valor" style="padding:14px;min-height:auto"><h3>💰 Valor almacén</h3><span id="valorAlmacen">—</span><p>Valor actual del stock</p></div>
+<div class="panel dashboard-selector">
+<div class="dashboard-filtros">
+<div><label for="modoDashboard">Ver inventario</label><select id="modoDashboard"><option value="recuento" selected>Recuento mensual</option><option value="actual">Stock actual</option></select></div>
+<div id="filtroMesDashboard"><label for="mesDashboard">Mes</label><input id="mesDashboard" type="month"></div>
+</div>
+<p id="estadoRecuento" role="status">Cargando recuento mensual...</p>
+</div>
+
+<div class="dashboard dashboard-principal" style="grid-template-columns:repeat(2,minmax(150px,1fr));gap:12px">
+<div class="card card-productos" style="padding:14px;min-height:auto"><h3 id="tituloProductos">📦 Artículos revisados</h3><span id="totalProductos">—</span><p id="textoProductos">Recuento físico guardado</p></div>
+<div class="card card-valor" style="padding:14px;min-height:auto"><h3 id="tituloValor">💰 Valor recuento mensual</h3><span id="valorAlmacen">—</span><p id="textoValor">Valor físico parcial del mes seleccionado</p></div>
+</div>
+
+<div class="panel">
+<h2 id="tituloCategorias">📊 Valor del recuento por categoría</h2>
+<div id="listaCategorias" style="margin-top:14px">Cargando...</div>
+<div style="height:260px;margin-top:12px"><canvas id="graficoCategorias"></canvas></div>
+</div>
+
+<div class="panel" style="margin-bottom:12px">
+<h2>Operaciones actuales</h2>
+<div class="dashboard" style="grid-template-columns:repeat(2,minmax(150px,1fr));gap:12px">
 <div class="card card-stock" style="padding:14px;min-height:auto"><h3>⏳ Pendiente de recibir</h3><span id="pendienteRecibir">—</span><p>Unidades pendientes</p></div>
 <div class="card card-alerta" style="padding:14px;min-height:auto"><h3>📤 Disponible en entradas</h3><span id="disponibleEntradas">—</span><p>Unidades aún no retiradas</p></div>
+</div>
+<p id="estadoMovimientos" role="status"></p>
 </div>
 
 <div class="panel">
@@ -144,19 +165,13 @@
 </div>
 </div>
 
-<div class="panel">
-<h2>📊 Valor por categoría</h2>
-<div style="height:260px"><canvas id="graficoCategorias"></canvas></div>
-<div id="listaCategorias" style="margin-top:14px">Cargando...</div>
-</div>
-
 </div>
 </main>
 
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script type="module" src="JS/dashboard.js?v=20261216r1"></script>
+<script type="module" src="JS/dashboard.js?v=20261217r4"></script>
 
 </body>
 

@@ -1,8 +1,9 @@
+import {precioDe,pendienteValor} from "./datos-stock.js?v=20261217r4";
 import {
     db,
     collection,
     getDocs
-} from "./firebase.js?v=20261216r1";
+} from "./firebase.js?v=20261217r4";
 
 let pendientes = [];
 
@@ -61,11 +62,12 @@ async function cargarPendientes() {
 
                 minimo:minimo,
 
-                precio:Number(p.precio)||0,
+                precio:precioDe(p),
+                sinValor:pendienteValor(p),
 
                 valor:
                 stock*
-                (Number(p.precio)||0)
+                precioDe(p)
 
             });
 
@@ -194,7 +196,7 @@ function mostrarPendientes(){
 
                 <strong>💰 Precio:</strong>
 
-                ${p.precio.toFixed(2)} €
+                ${p.sinValor?"Sin valoración":p.precio.toFixed(2)+" €"}
 
             </p>
 
@@ -202,7 +204,7 @@ function mostrarPendientes(){
 
                 <strong>💵 Valor:</strong>
 
-                ${p.valor.toLocaleString(
+                ${p.sinValor?"Excluido":p.valor.toLocaleString(
                     "es-ES",
                     {
                         style:"currency",

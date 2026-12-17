@@ -1,8 +1,8 @@
-import {leerVista,vigente,barraLectura} from "./vista-stock.js?v=20261216r1";
-import {paginador} from "./paginacion.js?v=20261216r1";
+import {leerVista,vigente,barraLectura} from "./vista-stock.js?v=20261217r4";
+import {paginador} from "./paginacion.js?v=20261217r4";
 import {getDocsFromServer,getDocFromServer} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import {compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js?v=20261216r1";
-import {precioDe,numero,precioBase,rendimiento,pendienteValor,avisoValoracion} from "./datos-stock.js?v=20261216r1";
+import {compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js?v=20261217r4";
+import {precioDe,numero,precioBase,rendimiento,pendienteValor,avisoValoracion} from "./datos-stock.js?v=20261217r4";
 console.log("PRODUCTOS.JS CARGADO");
 
 import {
@@ -13,8 +13,8 @@ import {
     doc,
     updateDoc,
     deleteDoc
-} from "./firebase.js?v=20261216r1";
-import {FAMILIAS, normalizarFamilia, familiaDe} from "./familias.js?v=20261216r1";
+} from "./firebase.js?v=20261217r4";
+import {FAMILIAS, normalizarFamilia, familiaDe} from "./familias.js?v=20261217r4";
 
 function familiaCanonica(valor){ return normalizarFamilia(valor); }
 
@@ -224,9 +224,9 @@ ${celdasArticulo(p)}<td>${familiaDe(p)}</td>
 
 <td>${familiaDe(p) === "Stock de planchas" ? "-" : minimo}</td>
 
-<td>${pendienteValor(p)?"Pendiente":precio.toFixed(4)+" €"}</td>
+<td>${pendienteValor(p)?"Sin valoración":precio.toFixed(4)+" €"}</td>
 
-<td>${pendienteValor(p)?"Pendiente":(stock * precio).toFixed(2)+" €"}</td>
+<td>${pendienteValor(p)?"Sin valoración":(stock * precio).toFixed(2)+" €"}</td>
 
 <td>${estado}</td>
 

@@ -1,10 +1,10 @@
-import {leerVista} from "./vista-stock.js?v=20261216r1";
+import {leerVista} from "./vista-stock.js?v=20261217r4";
 import {getDocsFromServer,getDocFromServer} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import {cargarPDF} from "./exportaciones.js?v=20261216r1";
-import {invalidarFicha,compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js?v=20261216r1";
-import {precioBase,precioRecuento,numero,avisoValoracion} from "./datos-stock.js?v=20261216r1";
-import {db,collection,getDocs,getDoc,query,where,doc,setDoc,serverTimestamp} from "./firebase.js?v=20261216r1";
-import {FAMILIAS,familiaDe,normalizarFamilia} from "./familias.js?v=20261216r1";
+import {cargarPDF} from "./exportaciones.js?v=20261217r4";
+import {invalidarFicha,compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js?v=20261217r4";
+import {precioBase,precioRecuento,pendienteRecuento,resumenRecuento,numero,avisoValoracion} from "./datos-stock.js?v=20261217r4";
+import {db,collection,getDocs,getDoc,query,where,doc,setDoc,serverTimestamp} from "./firebase.js?v=20261217r4";
+import {FAMILIAS,familiaDe,normalizarFamilia} from "./familias.js?v=20261217r4";
 const familiaSelect=document.getElementById("familia"),mesSelect=document.getElementById("mesRevision"),tbody=document.getElementById("tablaRevision"),resumen=document.getElementById("resumen");
 let productos=[],revisiones=new Map();
 const ahora=new Date(),mesActual=`${ahora.getFullYear()}-${String(ahora.getMonth()+1).padStart(2,"0")}`;
@@ -62,16 +62,17 @@ async function exportar(tipo){
  const mapa=new Map(registros.map(r=>[r.productoId,r]));
  const ps=lista();const filas=[...ps,...registros.filter(r=>!ps.some(p=>p.id===r.productoId)).map(r=>({id:r.productoId,codigo:r.codigo,nombre:r.nombreProducto}))].map(p=>{
  const r=mapa.get(p.id);const valido=v=>v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v));
- const a=valido(r?.stockSistema)?Number(r.stockSistema):null,b=valido(r?.stockFisico)?Number(r.stockFisico):null,c=valido(r?.precioRevision)?(r.mes>="2026-11"?precioRecuento(r,p):Number(r.precioRevision)):null;
- return [...(r?.fichaArticulo?.length===7?r.fichaArticulo:camposArticulo(p)),a??"",b??"",a!==null&&b!==null?b-a:"",c??"",b!==null&&c!==null?b*c:"",a!==null&&b!==null&&c!==null?(b-a)*c:"",r?.revisado?"Revisado":"Pendiente"];
+ const a=valido(r?.stockSistema)?Number(r.stockSistema):null,b=valido(r?.stockFisico)?Number(r.stockFisico):null,c=r&&!pendienteRecuento(r,p)?precioRecuento(r,p):null;
+ return [...(r?.fichaArticulo?.length===7?r.fichaArticulo:camposArticulo(p)),a??"",b??"",a!==null&&b!==null?b-a:"",c??"",b!==null&&c!==null?b*c:"",a!==null&&b!==null&&c!==null?(b-a)*c:"",r?.revisado?"Revisado":"Pendiente",r&&pendienteRecuento(r,p)?"Sin rendimiento; excluido":""];
  });
- const head=[...cabeceraArticulo,"Stock al revisar","Stock físico","Diferencia","Precio EUR","Valor físico EUR","Variación EUR","Estado"];
+ const totalRevisado=resumenRecuento(registros,new Map(ps.map(p=>[p.id,p])));
+ const head=[...cabeceraArticulo,"Stock al revisar","Stock físico","Diferencia","Precio EUR","Valor físico EUR","Variación EUR","Estado","Criterio valoración"];
  const nombre=`revision_${m}_${f.replaceAll(" ","_")}`;
  if(tipo==="csv"){
  const q=v=>'"'+String(typeof v==="number"?String(v).replace(".",","):v??"").replaceAll('"','""')+'"';
  const csv='\uFEFF'+[["Mes","Familia",...head],...filas.map(r=>[m,f,...r])].map(r=>r.map(q).join(";")).join("\r\n");
  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=nombre+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
- }else{await cargarPDF();const pdf=new window.jspdf.jsPDF({orientation:"landscape",format:"a3"});pdf.text(`Revisión de stock - ${m} - ${f}`,10,15);pdf.setFontSize(10);pdf.text("Datos guardados. Campos vacíos: sin dato histórico. No modifica existencias.",10,22);pdf.autoTable({startY:28,head:[head],body:filas.map(r=>r.map(v=>typeof v==="number"?String(Math.round(v*1000000)/1000000):v)),styles:{fontSize:8,cellPadding:1.5}});pdf.save(nombre+".pdf");}
+ }else{await cargarPDF();const pdf=new window.jspdf.jsPDF({orientation:"landscape",format:"a3"});pdf.text(`Revisión de stock - ${m} - ${f}`,10,15);pdf.setFontSize(10);pdf.text(`Valor físico de los revisados: ${totalRevisado.total.toLocaleString("es-ES",{style:"currency",currency:"EUR"})}. Planchas sin rendimiento excluidas.`,10,22);pdf.autoTable({startY:28,head:[head],body:filas.map(r=>r.map(v=>typeof v==="number"?String(Math.round(v*1000000)/1000000):v)),styles:{fontSize:8,cellPadding:1.5}});pdf.save(nombre+".pdf");}
 }
 for(const [id,tipo] of [["exportPDF","pdf"],["exportCSV","csv"]])document.getElementById(id).onclick=()=>exportar(tipo).catch(e=>alert("Error de exportación: "+e.message));
 

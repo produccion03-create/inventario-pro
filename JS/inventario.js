@@ -1,4 +1,4 @@
-import {compararOrden,proveedorOrden} from "./orden-stock.js?v=20261216r1";
+import {compararOrden,proveedorOrden} from "./orden-stock.js?v=20261217r4";
 import {
     db,
     collection,
@@ -7,8 +7,8 @@ import {
     where,
     addDoc,
     serverTimestamp
-} from "./firebase.js?v=20261216r1";
-import {familiaDe} from "./familias.js?v=20261216r1";
+} from "./firebase.js?v=20261217r4";
+import {familiaDe} from "./familias.js?v=20261217r4";
 
 let productoActual = null;
 

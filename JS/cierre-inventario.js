@@ -1,17 +1,17 @@
-import {leerVista} from "./vista-stock.js?v=20261216r1";
-import {cargarPDF} from "./exportaciones.js?v=20261216r1";
+import {leerVista} from "./vista-stock.js?v=20261217r4";
+import {cargarPDF} from "./exportaciones.js?v=20261217r4";
 import {runTransaction,getDocsFromServer,getDocFromServer} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import {compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js?v=20261216r1";
-import {precioDe,precioRecuento,productoActual,resumenInventario,pendienteValor,avisoValoracion} from "./datos-stock.js?v=20261216r1";
-import {autenticacion,db,collection,getDocs,query,where,doc,setDoc,updateDoc,serverTimestamp,invalidarVistasStock} from "./firebase.js?v=20261216r1";
-import {FAMILIAS,normalizarFamilia,familiaDe} from "./familias.js?v=20261216r1";
+import {compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js?v=20261217r4";
+import {precioDe,precioRecuento,pendienteRecuento,productoActual,resumenInventario,resumenRecuento,pendienteValor,avisoValoracion} from "./datos-stock.js?v=20261217r4";
+import {autenticacion,db,collection,getDocs,query,where,doc,setDoc,updateDoc,serverTimestamp,invalidarVistasStock} from "./firebase.js?v=20261217r4";
+import {FAMILIAS,normalizarFamilia,familiaDe} from "./familias.js?v=20261217r4";
 const F=FAMILIAS;
 const mes=document.getElementById("mes"),familia=document.getElementById("familia"),tabla=document.getElementById("tabla"),resumen=document.getElementById("resumen"),estado=document.getElementById("estadoCierre");
 const hoy=new Date();mes.value=`${hoy.getFullYear()}-${String(hoy.getMonth()+1).padStart(2,"0")}`;
 F.forEach(x=>familia.insertAdjacentHTML("beforeend",`<option>${x}</option>`));
 let productos=new Map(),revs=[],movs=[],cierreActual=null,seleccionCargada=null,cargando=false;
 const norm=v=>String(v??"").trim().toLowerCase();
-function productoParaRevision(r){const p=productos.get(r.productoId)||{};return {...p,precioUnitario:precioRecuento(r,p)};}
+function productoParaRevision(r){const p=productos.get(r.productoId)||{};return {...p,precioUnitario:precioRecuento(r,p),valorPendiente:pendienteRecuento(r,p)};}
 const e=s=>String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 async function cargar(conMovimientos=false){
  if(cargando)throw Error("Hay una consulta en curso. Espera a que termine.");
@@ -50,10 +50,10 @@ async function cargar(conMovimientos=false){
 }
 function render(){
  const total=revs.length,revisados=revs.filter(r=>r.revisado).length,difs=revs.filter(r=>r.revisado&&Number(r.diferencia)!==0).length;
- const valorFisico=revs.filter(r=>r.revisado).reduce((s,r)=>{const p=productoParaRevision(r);return s+(Number(r.stockFisico)||0)*(Number(p.precioUnitario)||0)},0);
+ const valorFisico=resumenRecuento(revs,productos).total;
  const actual=resumenInventario([...productos.values()].filter(p=>!familia.value||familiaDe(p)===familia.value).map(productoActual)).valorTotal;
  resumen.innerHTML=`<span class="chip">Revisados: ${revisados}</span><span class="chip">Con diferencias: ${difs}</span><span class="chip">Registros: ${total}</span><span class="chip">Valor físico de los revisados: ${valorFisico.toLocaleString("es-ES",{style:"currency",currency:"EUR"})}</span><span class="chip">Valor actual (Productos): ${actual.toLocaleString("es-ES",{style:"currency",currency:"EUR"})}</span>`;
- tabla.innerHTML=revs.sort((a,b)=>compararOrden(productos.get(a.productoId)||a,productos.get(b.productoId)||b)).map(r=>{const p=productoParaRevision(r);const precio=Number(p.precioUnitario)||0;const valor=(Number(r.stockFisico)||0)*precio;return `<tr>${r.fichaArticulo? r.fichaArticulo.map(v=>`<td>${e(v)}</td>`).join(""):celdasArticulo(p)}<td>${e(r.familia)}</td><td>${Number(r.stockSistema||0)}</td><td>${r.stockFisico??""}</td><td class="dif">${(Number(r.stockFisico||0)-Number(r.stockSistema||0))}</td><td>${precio?precio.toLocaleString("es-ES",{style:"currency",currency:"EUR"}):"—"}</td><td>${precio?valor.toLocaleString("es-ES",{style:"currency",currency:"EUR"}):"—"}</td><td>${r.revisado?"✓ Revisado":"Pendiente"}</td></tr>`}).join("")||'<tr><td colspan="9">No hay revisiones para este mes.</td></tr>';
+ tabla.innerHTML=revs.sort((a,b)=>compararOrden(productos.get(a.productoId)||a,productos.get(b.productoId)||b)).map(r=>{const p=productoParaRevision(r);const precio=Number(p.precioUnitario)||0;const valor=(Number(r.stockFisico)||0)*precio;return `<tr>${r.fichaArticulo? r.fichaArticulo.map(v=>`<td>${e(v)}</td>`).join(""):celdasArticulo(p)}<td>${e(r.familia)}</td><td>${Number(r.stockSistema||0)}</td><td>${r.stockFisico??""}</td><td class="dif">${(Number(r.stockFisico||0)-Number(r.stockSistema||0))}</td><td>${p.valorPendiente?"Sin valoración":precio.toLocaleString("es-ES",{style:"currency",currency:"EUR"})}</td><td>${p.valorPendiente?"Excluido":valor.toLocaleString("es-ES",{style:"currency",currency:"EUR"})}</td><td>${r.revisado?"✓ Revisado":"Pendiente"}</td></tr>`}).join("")||'<tr><td colspan="9">No hay revisiones para este mes.</td></tr>';
 }
 document.getElementById("cargar").onclick=()=>cargar().catch(err=>{estado.textContent=err.message;console.error(err);});
 // Auditoría previa: nunca se sobrescriben existencias desde un cierre histórico.
@@ -89,9 +89,9 @@ function filasAuditoria(){
  });
 }
 function descargarAuditoria(filas){
- const cols=["Mes","Familia","ID producto","Referencia","Producto","Stock al revisar","Stock físico","Stock actual","Estado","Precio unitario actual EUR","Valor actual EUR","Precio unitario recuento EUR","Valor físico EUR"];
+ const cols=["Mes","Familia","ID producto","Referencia","Producto","Stock al revisar","Stock físico","Stock actual","Estado","Precio unitario actual EUR","Valor actual EUR","Precio unitario recuento EUR","Valor físico EUR","Criterio valoración actual","Criterio valoración recuento"];
  const escCsv=v=>'"'+String(v??"").replaceAll('"','""')+'"';
- const rows=filas.map(({r,p,fisico,actual,anterior,estado})=>[r.mes,r.familia,r.productoId,r.codigo,r.nombreProducto,anterior,Number.isFinite(fisico)?fisico:"",Number.isFinite(actual)?actual:"",estado,p?precioDe(p):"",p&&Number.isFinite(actual)?actual*precioDe(p):"",precioRecuento(r,p||{}),Number.isFinite(fisico)?fisico*precioRecuento(r,p||{}):""]);
+ const rows=filas.map(({r,p,fisico,actual,anterior,estado})=>[r.mes,r.familia,r.productoId,r.codigo,r.nombreProducto,anterior,Number.isFinite(fisico)?fisico:"",Number.isFinite(actual)?actual:"",estado,p&&!pendienteValor(p)?precioDe(p):"",p&&!pendienteValor(p)&&Number.isFinite(actual)?actual*precioDe(p):"",pendienteRecuento(r,p||{})?"":precioRecuento(r,p||{}),!pendienteRecuento(r,p||{})&&Number.isFinite(fisico)?fisico*precioRecuento(r,p||{}):"",p&&pendienteValor(p)?"Sin rendimiento; excluido":"",pendienteRecuento(r,p||{})?"Sin rendimiento; excluido":""]);
  const csv='\uFEFF'+[cols,...rows].map(row=>row.map(escCsv).join(';')).join('\r\n');
  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
  const a=document.createElement('a');a.href=url;a.download=`auditoria_inventario_${mes.value}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -201,15 +201,15 @@ document.getElementById("pdf").onclick=async()=>{
  const pdf=new jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
  const revisados=revs.filter(r=>r.revisado);
  const diferencias=revisados.filter(r=>Number(r.diferencia)!==0);
- const valorTotal=revisados.reduce((s,r)=>{const p=productoParaRevision(r);return s+(Number(r.stockFisico)||0)*(Number(p.precioUnitario)||0)},0);
+ const valorTotal=resumenRecuento(revisados,productos).total;
  pdf.setFontSize(18);pdf.text("Inventario Pro - Informe de cierre mensual",14,15);
  pdf.setFontSize(11);pdf.text(`Mes: ${mes.value}`,14,23);pdf.text(`Familia: ${familia.value||"Todas"}`,14,29);
  pdf.text(`Productos revisados: ${revisados.length}`,14,35);pdf.text(`Productos con diferencias: ${diferencias.length}`,14,41);
  pdf.text(`Valor parcial del stock físico: ${valorTotal.toLocaleString("es-ES",{style:"currency",currency:"EUR"})}`,14,47);
- pdf.text("EVA NAU: desde noviembre, 8 planchas/taco.",140,53);pdf.text(`Fecha del informe: ${new Date().toLocaleDateString("es-ES")}`,14,53);
- const filas=revs.map(r=>{const p=productoParaRevision(r);const precio=Number(p.precioUnitario)||0;const valor=(Number(r.stockFisico)||0)*precio;return [...(r.fichaArticulo||camposArticulo(p)),r.familia||"",String(Number(r.stockSistema||0)),String(r.stockFisico??""),String((Number(r.stockFisico||0)-Number(r.stockSistema||0))),precio?precio.toFixed(4):"",precio?valor.toFixed(2):"",r.revisado?"Revisado":"Pendiente"]});
+ pdf.text("Desde noviembre: sin rendimiento, valor excluido.",140,53);pdf.text(`Fecha del informe: ${new Date().toLocaleDateString("es-ES")}`,14,53);
+ const filas=revs.map(r=>{const p=productoParaRevision(r);const precio=Number(p.precioUnitario)||0;const valor=(Number(r.stockFisico)||0)*precio;return [...(r.fichaArticulo||camposArticulo(p)),r.familia||"",String(Number(r.stockSistema||0)),String(r.stockFisico??""),String((Number(r.stockFisico||0)-Number(r.stockSistema||0))),p.valorPendiente?"":precio.toFixed(4),p.valorPendiente?"":valor.toFixed(2),r.revisado?"Revisado":"Pendiente"]});
  pdf.autoTable({startY:59,head:[[...cabeceraArticulo,"Familia","Stock sistema","Stock físico","Diferencia","Precio €","Valor €","Estado"]],body:filas,styles:{fontSize:6.5,cellPadding:1.4},margin:{left:7,right:7}});
- if(diferencias.length){pdf.addPage("a4","landscape");pdf.setFontSize(16);pdf.text("Diferencias encontradas",14,15);pdf.autoTable({startY:22,head:[[...cabeceraArticulo,"Familia","Stock sistema","Stock físico","Diferencia","Precio €","Valor físico €"]],body:diferencias.map(r=>{const p=productoParaRevision(r);const precio=Number(p.precioUnitario)||0;return [...(r.fichaArticulo||camposArticulo(p)),r.familia||"",String(Number(r.stockSistema||0)),String(r.stockFisico??""),String((Number(r.stockFisico||0)-Number(r.stockSistema||0))),precio?precio.toFixed(4):"",precio?((Number(r.stockFisico)||0)*precio).toFixed(2):""]}),styles:{fontSize:7,cellPadding:1.5},margin:{left:7,right:7}});}
+ if(diferencias.length){pdf.addPage("a4","landscape");pdf.setFontSize(16);pdf.text("Diferencias encontradas",14,15);pdf.autoTable({startY:22,head:[[...cabeceraArticulo,"Familia","Stock sistema","Stock físico","Diferencia","Precio €","Valor físico €"]],body:diferencias.map(r=>{const p=productoParaRevision(r);const precio=Number(p.precioUnitario)||0;return [...(r.fichaArticulo||camposArticulo(p)),r.familia||"",String(Number(r.stockSistema||0)),String(r.stockFisico??""),String((Number(r.stockFisico||0)-Number(r.stockSistema||0))),p.valorPendiente?"":precio.toFixed(4),p.valorPendiente?"":((Number(r.stockFisico)||0)*precio).toFixed(2)]}),styles:{fontSize:7,cellPadding:1.5},margin:{left:7,right:7}});}
  pdf.save(`inventario_${mes.value}_${(familia.value||"todas").replaceAll(" ","_")}.pdf`);
  }catch(err){alert("No se pudo exportar: "+err.message);}
 };
@@ -219,12 +219,12 @@ document.getElementById("cerrar").onclick=async()=>{
  if(familia.value)return alert("Selecciona Todas para cerrar el mes completo.");
  const m=mes.value;await cargar(true);if(m!==mes.value||familia.value)return alert("Selección cambiada.");
  if(cierreActual?.cerrado)return alert("Mes ya cerrado.");
- if(revs.some(r=>Number(r.stockFisico)>0 && pendienteValor({...productos.get(r.productoId),...r})))return alert("Hay planchas con stock y rendimiento pendiente. Configúralo antes de cerrar.");
+ const excluidas=revs.filter(r=>Number(r.stockFisico)>0&&pendienteRecuento(r,productos.get(r.productoId)||{})).length;
  const filas=filasAuditoria(),ids=new Set(filas.map(x=>x.r.productoId));
  const faltan=[...productos.values()].filter(p=>F.includes(familiaDe(p))&&!ids.has(p.id));
  const conflictos=filas.filter(x=>!["YA COINCIDE","APLICADO"].includes(x.estado));
  if(!filas.length||faltan.length||revs.some(r=>!r.revisado)||conflictos.length)return alert(`No se puede cerrar: ${faltan.length} productos sin revisión y ${conflictos.length} ajustes pendientes/conflictos. Revisa todas las familias.`);
- if(!confirm(`Cerrar ${m} con ${filas.length} recuentos comprobados?`))return;
+ if(!confirm(`Cerrar ${m} con ${filas.length} recuentos comprobados?${excluidas?`\n\nAtención: ${excluidas} planchas con existencias quedan excluidas de la valoración por falta de rendimiento. El valor del cierre es parcial.`:""}`))return;
  await runTransaction(db,async tx=>{const ref=doc(db,"cierresInventario",m),snap=await tx.get(ref);if(snap.exists()&&snap.data().cerrado)throw Error("Mes ya cerrado");tx.set(ref,{mes:m,cerrado:true,totalRevisiones:filas.length,conDiferencias:filas.filter(x=>x.fisico!==x.anterior).length,fechaCierre:serverTimestamp()},{merge:true});});
  await cargar();alert("Inventario mensual cerrado.");
  }catch(e){alert(e.message)}

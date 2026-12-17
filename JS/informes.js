@@ -1,8 +1,8 @@
-import {leerVista,vigente,barraLectura,fechaMovimiento} from "./vista-stock.js?v=20261216r1";
-import {cargarPDF,cargarExcel} from "./exportaciones.js?v=20261216r1";
-import {compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js?v=20261216r1";
-import {productoActual,resumenInventario,avisoValoracion} from "./datos-stock.js?v=20261216r1";
-import {familiaDe} from "./familias.js?v=20261216r1";
+import {leerVista,vigente,barraLectura,fechaMovimiento} from "./vista-stock.js?v=20261217r4";
+import {cargarPDF,cargarExcel} from "./exportaciones.js?v=20261217r4";
+import {compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js?v=20261217r4";
+import {productoActual,resumenInventario,avisoValoracion} from "./datos-stock.js?v=20261217r4";
+import {familiaDe} from "./familias.js?v=20261217r4";
 
 
 let productos = [];
@@ -467,8 +467,8 @@ document.getElementById("exportarCSV")
    ...Object.fromEntries(cabeceraArticulo.map((h,i)=>[h,camposArticulo(p)[i]])),
  Familia:familiaDe(p)||"",
    Stock:Number(p.stock)||0,
-   Precio:p.valorPendiente?"Pendiente":Number(p.precio)||0,
-   Valor:p.valorPendiente?"Pendiente":(Number(p.stock)||0)*(Number(p.precio)||0)
+   Precio:p.valorPendiente?"Sin valoración":Number(p.precio)||0,
+   Valor:p.valorPendiente?"Sin valoración":(Number(p.stock)||0)*(Number(p.precio)||0)
  }));
 
  const totalPrecio=seleccion.reduce((s,p)=>s+(Number(p.precio)||0),0);
@@ -518,8 +518,8 @@ document.getElementById("exportarPDF")
    body:seleccion.map(p=>[
      ...camposArticulo(p),familiaDe(p)||"",
      Number(p.stock)||0,
-     p.valorPendiente?"Pendiente":(Number(p.precio)||0).toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:6})+" €",
-     p.valorPendiente?"Pendiente":((Number(p.stock)||0)*(Number(p.precio)||0)).toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2})+" €"
+     p.valorPendiente?"Sin valoración":(Number(p.precio)||0).toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:6})+" €",
+     p.valorPendiente?"Sin valoración":((Number(p.stock)||0)*(Number(p.precio)||0)).toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2})+" €"
    ])
  });
 
