@@ -43,17 +43,29 @@ export function avisoValoracion(){
 // con productoActual, de modo que EVA NAU nunca se divide entre 8 dos veces.
 export function resumenInventario(productos){
  const categorias=Object.create(null);
- let valorTotal=0,unidades=0,bajo=0,sin=0;
+ let unidades=0,bajo=0,sin=0;
+ const compensaciones=Object.create(null);
  for(const p of productos){
   const stock=numero(p.stock),precio=numero(p.precio),valor=stock*precio;
   const cat=familiaDe(p)||"Sin categoría";
   const c=categorias[cat]??=( {productos:0,cantidad:0,stock:0,valor:0} );
-  c.productos++;c.cantidad++;c.stock+=stock;c.valor+=valor;
-  valorTotal+=valor;unidades+=stock;
+  c.productos++;c.cantidad++;c.stock+=stock;
+  // Suma compensada: evita que el orden de las filas altere la valoración.
+  const y=valor-(compensaciones[cat]||0), t=c.valor+y;
+  compensaciones[cat]=(t-c.valor)-y;c.valor=t;
+  unidades+=stock;
   if(stock===0)sin++;
   if(stock>0&&stock<=numero(p.stockMinimo??5))bajo++;
  }
- return {valorTotal,unidades,bajo,sin,categorias};
+ // Redondear cada familia una sola vez; la suma de los subtotales coincide
+ // con el total general y no depende del método de representación de moneda.
+ let centimos=0;
+ for(const c of Object.values(categorias)){
+  const x=c.valor*100;
+  const cents=Math.round(x+Math.abs(x)*Number.EPSILON*4);
+  c.valor=cents/100;centimos+=cents;
+ }
+ return {valorTotal:centimos/100,unidades,bajo,sin,categorias};
 }
 
 

@@ -1,7 +1,7 @@
 import {leerVista,vigente,barraLectura,fechaMovimiento} from "./vista-stock.js?v=20261217r4";
 import {cargarPDF,cargarExcel} from "./exportaciones.js?v=20261217r4";
 import {compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js?v=20261217r4";
-import {productoActual,resumenInventario,avisoValoracion} from "./datos-stock.js?v=20261217r4";
+import {productoActual,resumenInventario,avisoValoracion} from "./datos-stock.js?v=20261217r5";
 import {familiaDe} from "./familias.js?v=20261217r4";
 
 
@@ -366,7 +366,7 @@ function mostrarListados(categorias){
 
     `<div class="fila-informe">
     <span>${c}</span>
-    <strong>${v.valor.toFixed(2)} €</strong>
+    <strong>${v.valor.toLocaleString("es-ES",{style:"currency",currency:"EUR"})}</strong>
     </div>`
 
     ).join("");
@@ -472,7 +472,7 @@ document.getElementById("exportarCSV")
  }));
 
  const totalPrecio=seleccion.reduce((s,p)=>s+(Number(p.precio)||0),0);
- const totalValor=seleccion.reduce((s,p)=>s+((Number(p.stock)||0)*(Number(p.precio)||0)),0);
+ const totalValor=resumenInventario(seleccion).valorTotal;
 
  filas.push({});
  filas.push({
@@ -505,7 +505,7 @@ document.getElementById("exportarPDF")
  if(!seleccion.length){alert("No hay productos en la familia seleccionada.");return;}
 
  const totalPrecio=seleccion.reduce((s,p)=>s+(Number(p.precio)||0),0);
- const totalValor=seleccion.reduce((s,p)=>s+((Number(p.stock)||0)*(Number(p.precio)||0)),0);
+ const totalValor=resumenInventario(seleccion).valorTotal;
 
  const {jsPDF}=window.jspdf;
  const pdf=new jsPDF({orientation:"landscape"});
