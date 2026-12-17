@@ -52,7 +52,7 @@ function render(){
  const total=revs.length,revisados=revs.filter(r=>r.revisado).length,difs=revs.filter(r=>r.revisado&&Number(r.diferencia)!==0).length;
  const valorFisico=resumenRecuento(revs,productos).total;
  const actual=resumenInventario([...productos.values()].filter(p=>!familia.value||familiaDe(p)===familia.value).map(productoActual)).valorTotal;
- resumen.innerHTML=`<span class="chip">Revisados: ${revisados}</span><span class="chip">Con diferencias: ${difs}</span><span class="chip">Registros: ${total}</span><span class="chip">Valor físico de los revisados: ${valorFisico.toLocaleString("es-ES",{style:"currency",currency:"EUR"})}</span><span class="chip">Valor actual (Productos): ${actual.toLocaleString("es-ES",{style:"currency",currency:"EUR"})}</span>`;
+ resumen.innerHTML=`<span class="chip">Revisados: ${revisados}</span><span class="chip">Diferencias históricas del recuento: ${difs}</span><span class="chip">Registros: ${total}</span><span class="chip">Valor físico de los revisados: ${valorFisico.toLocaleString("es-ES",{style:"currency",currency:"EUR"})}</span><span class="chip">Valor actual (Productos): ${actual.toLocaleString("es-ES",{style:"currency",currency:"EUR"})}</span>`;
  tabla.innerHTML=revs.sort((a,b)=>compararOrden(productos.get(a.productoId)||a,productos.get(b.productoId)||b)).map(r=>{const p=productoParaRevision(r);const precio=Number(p.precioUnitario)||0;const valor=(Number(r.stockFisico)||0)*precio;return `<tr>${r.fichaArticulo? r.fichaArticulo.map(v=>`<td>${e(v)}</td>`).join(""):celdasArticulo(p)}<td>${e(r.familia)}</td><td>${Number(r.stockSistema||0)}</td><td>${r.stockFisico??""}</td><td class="dif">${(Number(r.stockFisico||0)-Number(r.stockSistema||0))}</td><td>${p.valorPendiente?"Sin valoración":precio.toLocaleString("es-ES",{style:"currency",currency:"EUR"})}</td><td>${p.valorPendiente?"Excluido":valor.toLocaleString("es-ES",{style:"currency",currency:"EUR"})}</td><td>${r.revisado?"✓ Revisado":"Pendiente"}</td></tr>`}).join("")||'<tr><td colspan="9">No hay revisiones para este mes.</td></tr>';
 }
 document.getElementById("cargar").onclick=()=>cargar().catch(err=>{estado.textContent=err.message;console.error(err);});
@@ -103,25 +103,35 @@ document.getElementById("auditoria").onclick=async()=>{
  finally{b.disabled=false;}
 };
 for(const el of [mes,familia])el.addEventListener("change",()=>{seleccionCargada=null;resumen.textContent="Pulsa Actualizar resumen para ver esta selección.";tabla.innerHTML="";});
-document.getElementById("aplicar").onclick=async()=>{
- const btn=document.getElementById("aplicar"),m=mes.value,fam=familia.value;btn.disabled=true;
- try{
- await cargar(true);if(m!==mes.value||fam!==familia.value)throw Error("Selección cambiada");
- const filas=filasAuditoria();if(!filas.length)return alert("No hay recuentos revisados.");
- descargarAuditoria(filas);
- if(cierreActual?.cerrado)return alert("Mes cerrado: no se modifica.");
- const listos=filas.filter(x=>x.estado==="LISTO"),conflictos=filas.filter(x=>!["LISTO","YA COINCIDE","APLICADO"].includes(x.estado));
- if(!listos.length)return alert(`Sin ajustes seguros. Conflictos: ${conflictos.length}. Consulta el CSV.`);
- if(!confirm(`${m} · ${fam||"Todas"}\nAjustes seguros: ${listos.length}\nConflictos omitidos: ${conflictos.length}\nDetén entradas, salidas y ediciones en otros equipos antes de continuar. ¿Aplicar?`))return;
- let ok=0,procesados=0;const errores=[];
- const progreso=document.getElementById("progresoAjustes");
- const mostrar=t=>{progreso.textContent=t;};
- mostrar(`Iniciando ${listos.length} ajustes. No cierres esta página.`);
- mes.disabled=familia.disabled=document.getElementById("cerrar").disabled=document.getElementById("cargar").disabled=document.getElementById("auditoria").disabled=document.getElementById("pdf").disabled=true;
+const progreso=document.getElementById("progresoAjustes");
+const mostrar=t=>{progreso.textContent=t;};
+const controlesOperacion=[mes,familia,...["aplicar","regularizarCerrar","cerrar","cargar","auditoria","pdf","conciliarHistorico"].map(id=>document.getElementById(id))];
+let operando=false;
+function bloquear(si){operando=si;controlesOperacion.forEach(x=>{if(x)x.disabled=si;});}
+function confirmarOperacion(texto){
+ const d=document.getElementById("confirmacionCierre");
+ document.getElementById("confirmacionTexto").textContent=texto;
+ return new Promise(resolve=>{
+  function decidir(si){d.oncancel=null;d.close();resolve(si);}
+  document.getElementById("aceptarConfirmacion").onclick=()=>decidir(true);
+  document.getElementById("cancelarConfirmacion").onclick=()=>decidir(false);
+  d.oncancel=e=>{e.preventDefault();decidir(false);};
+  d.showModal();
+ });
+}
+const conflictosNoSeguros=filas=>filas.filter(x=>!["LISTO","YA COINCIDE","APLICADO"].includes(x.estado));
+function auditarCierre(filas,aceptarPendientes=false){
+ const ids=new Set(filas.map(x=>x.r.productoId));
+ const faltan=[...productos.values()].filter(p=>F.includes(familiaDe(p))&&!ids.has(p.id));
+ const conflictos=filas.filter(x=>!(aceptarPendientes?["LISTO","YA COINCIDE","APLICADO"]:["YA COINCIDE","APLICADO"]).includes(x.estado));
+ if(!filas.length||faltan.length||revs.some(r=>!r.revisado)||conflictos.length)throw Error(`No se puede cerrar: ${faltan.length} productos sin revisión y ${conflictos.length} ajustes pendientes/conflictos. Consulta la auditoría.`);
+}
+async function aplicarLotes(listos,m){
+ let ok=0;
  for(let i=0;i<listos.length;i+=20){
  const lote=listos.slice(i,i+20);
- try{
  mostrar(`Procesando ${i+1}–${i+lote.length}/${listos.length} · Guardados: ${ok}`);
+ try{
  await runTransaction(db,async tx=>{
  const cr=await tx.get(doc(db,"cierresInventario",m));
  if(cr.exists()&&cr.data().cerrado)throw Error("Mes cerrado");
@@ -136,13 +146,64 @@ document.getElementById("aplicar").onclick=async()=>{
  }));
  for(const {pr,x} of registros)tx.update(pr,{stock:x.fisico,stockAnteriorRevision:x.anterior,ultimaRevisionStock:serverTimestamp(),[`ajustesInventario.${m}`]:{revisionId:x.r.id,fisico:x.fisico,anterior:x.anterior,fecha:serverTimestamp()}});
  },{maxAttempts:2});
+
  ok+=lote.length;
- }catch(err){errores.push((err.code||"")+" "+err.message);console.error(err);break;}
+ }catch(err){
+  if(ok)invalidarVistasStock();
+  throw Error(`Guardados: ${ok}/${listos.length}. Ajuste detenido: ${err.code||""} ${err.message}`);
  }
- mostrar(`Actualizados: ${ok}/${listos.length}. Errores: ${errores.length}. ${errores.join(" | ")}`);
- if(ok){invalidarVistasStock();} if(!errores.length){try{await cargar(true);descargarAuditoria(filasAuditoria());}catch(err){mostrar(`Guardados: ${ok}. No se pudo verificar en servidor: ${err.message}`);}}alert(`Actualizados: ${ok}. Conflictos previos: ${conflictos.length}. Errores: ${errores.length}.\n${errores.slice(0,10).join("\n")}`);
- }catch(err){document.getElementById("progresoAjustes").textContent=err.message;alert(err.message)}finally{btn.disabled=false;mes.disabled=familia.disabled=document.getElementById("cerrar").disabled=document.getElementById("cargar").disabled=document.getElementById("auditoria").disabled=document.getElementById("pdf").disabled=false;}
-};
+ }
+ if(ok)invalidarVistasStock();
+ return ok;
+}
+async function guardarCierre(m,filas){
+ auditarCierre(filas);
+ const valoracion=resumenRecuento(revs,productos);
+ // Conserva una foto del valor revisado y de los recuentos en el cierre.
+ const valores=Object.fromEntries(Object.entries(valoracion.categorias).map(([k,v])=>[k,{revisados:v.revisados,stock:v.stock,valor:Math.round(v.valor*100)/100,excluidos:v.excluidos}]));
+ await runTransaction(db,async tx=>{
+  const ref=doc(db,"cierresInventario",m),snap=await tx.get(ref);
+  if(snap.exists()&&snap.data().cerrado)throw Error("Mes ya cerrado");
+  tx.set(ref,{mes:m,cerrado:true,totalRevisiones:filas.length,conDiferencias:filas.filter(x=>x.fisico!==x.anterior).length,pendientesRegularizacion:0,valorFisico:valoracion.total,valoracionParcial:valoracion.excluidos>0,excluidasValoracion:valoracion.excluidos,valorPorFamilia:valores,fechaCierre:serverTimestamp()},{merge:true});
+ });
+}
+async function regularizar(cerrarAlFinal){
+ if(operando)return;
+ const m=mes.value,fam=familia.value;
+ bloquear(true);
+ try{
+  if(cerrarAlFinal&&fam)throw Error("Selecciona Todas para regularizar y cerrar el mes completo.");
+  mostrar("Preparando auditoría de todas las existencias seleccionadas…");
+  await cargar(true);
+  if(m!==mes.value||fam!==familia.value)throw Error("Selección cambiada.");
+  if(cierreActual?.cerrado)return mostrar("Mes ya cerrado. No se modifica.");
+  const filas=filasAuditoria();
+  if(!filas.length)throw Error("No hay recuentos revisados.");
+  const listos=filas.filter(x=>x.estado==="LISTO"),conflictos=conflictosNoSeguros(filas);
+  descargarAuditoria(filas);
+  if(cerrarAlFinal)auditarCierre(filas,true);
+  if(!listos.length&&!cerrarAlFinal)return mostrar(`Sin ajustes seguros pendientes. Conflictos: ${conflictos.length}.`);
+  const valoracion=resumenRecuento(revs,productos);
+  const nota=cerrarAlFinal?`\nTras guardar y verificar los cambios, se cerrará el mes. Valor físico: ${valoracion.total.toLocaleString("es-ES",{style:"currency",currency:"EUR"})}. ${valoracion.excluidos?valoracion.excluidos+" planchas con stock quedan sin valoración por falta de rendimiento.":""}`:"";
+  if(!await confirmarOperacion(`${m} · ${fam||"Todas"}\nAjustes seguros: ${listos.length}\nConflictos: ${conflictos.length}${nota}\n\nDetén entradas, salidas y ediciones en otros equipos antes de confirmar.`))return mostrar("Operación cancelada. No se ha modificado el stock.");
+  const ok=await aplicarLotes(listos,m);
+  mostrar(`Actualizados: ${ok}/${listos.length}. Verificando los datos guardados…`);
+  await cargar(true);
+  const verificadas=filasAuditoria();
+  descargarAuditoria(verificadas);
+  const pendientes=verificadas.filter(x=>x.estado==="LISTO").length,conflictosFinal=conflictosNoSeguros(verificadas).length;
+  if(cerrarAlFinal){
+   mostrar(`Actualizados: ${ok}/${listos.length}. Comprobando el cierre…`);
+   await guardarCierre(m,verificadas);
+   await cargar();
+   if(!cierreActual?.cerrado)throw Error("Se guardaron los ajustes, pero no se pudo verificar el cierre.");
+   mostrar(`Inventario ${m} cerrado. Ajustes guardados: ${ok}/${listos.length}. Recuentos comprobados: ${verificadas.length}. Pendientes: ${pendientes}; conflictos: ${conflictosFinal}.`);
+  }else mostrar(`Actualizados: ${ok}/${listos.length}. Pendientes: ${pendientes}; conflictos: ${conflictosFinal}.`);
+ }catch(err){mostrar(err.message);console.error(err);}
+ finally{bloquear(false);}
+}
+document.getElementById("aplicar").onclick=()=>regularizar(false);
+document.getElementById("regularizarCerrar").onclick=()=>regularizar(true);
 
 // Conciliación histórica: guarda una foto verificable del cierre SIN escribir en productos.
 const btnConciliar=document.getElementById("conciliarHistorico");
@@ -215,19 +276,19 @@ document.getElementById("pdf").onclick=async()=>{
 };
 
 document.getElementById("cerrar").onclick=async()=>{
+ if(operando)return;bloquear(true);
  try{
- if(familia.value)return alert("Selecciona Todas para cerrar el mes completo.");
- const m=mes.value;await cargar(true);if(m!==mes.value||familia.value)return alert("Selección cambiada.");
- if(cierreActual?.cerrado)return alert("Mes ya cerrado.");
- const excluidas=revs.filter(r=>Number(r.stockFisico)>0&&pendienteRecuento(r,productos.get(r.productoId)||{})).length;
- const filas=filasAuditoria(),ids=new Set(filas.map(x=>x.r.productoId));
- const faltan=[...productos.values()].filter(p=>F.includes(familiaDe(p))&&!ids.has(p.id));
- const conflictos=filas.filter(x=>!["YA COINCIDE","APLICADO"].includes(x.estado));
- if(!filas.length||faltan.length||revs.some(r=>!r.revisado)||conflictos.length)return alert(`No se puede cerrar: ${faltan.length} productos sin revisión y ${conflictos.length} ajustes pendientes/conflictos. Revisa todas las familias.`);
- if(!confirm(`Cerrar ${m} con ${filas.length} recuentos comprobados?${excluidas?`\n\nAtención: ${excluidas} planchas con existencias quedan excluidas de la valoración por falta de rendimiento. El valor del cierre es parcial.`:""}`))return;
- await runTransaction(db,async tx=>{const ref=doc(db,"cierresInventario",m),snap=await tx.get(ref);if(snap.exists()&&snap.data().cerrado)throw Error("Mes ya cerrado");tx.set(ref,{mes:m,cerrado:true,totalRevisiones:filas.length,conDiferencias:filas.filter(x=>x.fisico!==x.anterior).length,fechaCierre:serverTimestamp()},{merge:true});});
- await cargar();alert("Inventario mensual cerrado.");
- }catch(e){alert(e.message)}
+  if(familia.value)throw Error("Selecciona Todas para cerrar el mes completo.");
+  const m=mes.value;await cargar(true);
+  if(m!==mes.value||familia.value)throw Error("Selección cambiada.");
+  if(cierreActual?.cerrado)return mostrar("Mes ya cerrado.");
+  const filas=filasAuditoria(),valoracion=resumenRecuento(revs,productos);
+  auditarCierre(filas);
+  if(!await confirmarOperacion(`Cerrar ${m} con ${filas.length} recuentos comprobados? ${valoracion.excluidos?valoracion.excluidos+" planchas sin rendimiento quedan excluidas de la valoración.":""}`))return mostrar("Cierre cancelado.");
+  await guardarCierre(m,filas);await cargar();
+  mostrar(cierreActual?.cerrado?"Inventario mensual cerrado.":"No se ha podido verificar el cierre.");
+ }catch(e){mostrar(e.message);console.error(e);}
+ finally{bloquear(false);}
 };
 cargar().catch(x=>{console.error(x);tabla.innerHTML=`<tr><td colspan="7">Error: ${e(x.message)}</td></tr>`});
 avisoValoracion();

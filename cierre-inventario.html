@@ -10,6 +10,10 @@
 label{font-weight:700;display:block;margin-bottom:5px} select,input,button{padding:10px;border:1px solid #cbd5e1;border-radius:7px}
 button{cursor:pointer;font-weight:700}.resumen{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}.chip{padding:8px 12px;background:#f1f5f9;border-radius:999px;font-weight:700}
 .scroll{overflow:auto;max-height:62vh;border:1px solid #ddd;border-radius:8px}table{width:100%;border-collapse:collapse;min-width:950px}th{position:sticky;top:0;background:#eef2f7;padding:9px;text-align:left}td{padding:8px;border-top:1px solid #e5e7eb}.dif{font-weight:700}.acciones{margin-top:18px}.peligro{background:#b91c1c;color:#fff;border:0}.sec{background:#0f172a;color:#fff;border:0}.ok{background:#166534;color:#fff;border:0}
+
+#confirmacionCierre{max-width:560px;width:calc(100% - 32px);border:1px solid #cbd5e1;border-radius:12px;padding:24px;color:#0f172a;background:white;box-shadow:0 12px 40px #0004}
+#confirmacionCierre::backdrop{background:#0f172a88}
+#confirmacionTexto{white-space:pre-wrap;line-height:1.55}.confirmacionAcciones{display:flex;justify-content:flex-end;gap:12px;flex-wrap:wrap}
 </style></head>
 <body><div class="layout">
 <aside class="sidebar"><div class="logo">📦 Inventario Pro</div><nav>
@@ -19,5 +23,7 @@ button{cursor:pointer;font-weight:700}.resumen{display:flex;gap:10px;flex-wrap:w
 <div class="controles"><div><label>Mes</label><input id="mes" type="month"></div><div><label>Familia</label><select id="familia"><option value="">Todas</option></select></div><button id="cargar" class="sec">Actualizar resumen</button></div>
 <div id="estadoCierre"></div><div id="resumen" class="resumen"></div><div id="resumenConciliado"></div>
 <div class="scroll"><table><thead><tr><th>Referencia</th><th>Nombre del Material</th><th>Material</th><th>Descripción</th><th>COLOR</th><th>PROVEEDOR UBICACIÓN</th><th>Formato</th><th>Familia</th><th>Stock sistema</th><th>Stock físico</th><th>Diferencia</th><th>Precio unitario</th><th>Valor stock físico</th><th>Estado</th></tr></thead><tbody id="tabla"></tbody></table></div>
-<p id="progresoAjustes" role="status" aria-live="polite" style="font-weight:bold;white-space:pre-wrap"></p><div class="acciones"><button id="pdf" class="sec">📄 Descargar informe PDF</button> <button id="auditoria" class="sec">Descargar auditoría CSV</button> <button id="aplicar" class="ok">Actualizar stock del sistema con stock físico</button> <button id="conciliarTodas" class="sec" hidden>Conciliar octubre completo (todas las familias)</button> <button id="conciliarHistorico" class="sec" hidden>Guardar conciliación histórica de octubre</button> <button id="cerrar" class="peligro">Cerrar inventario del mes</button></div><p id="avisoConciliacion" style="font-size:13px;color:#475569"></p>
-</div></main></div><script type="module" src="JS/cierre-inventario.js?v=20261217r5"></script></body></html>
+<p id="progresoAjustes" role="status" aria-live="polite" style="font-weight:bold;white-space:pre-wrap"></p><div class="acciones"><button id="pdf" class="sec">📄 Descargar informe PDF</button> <button id="auditoria" class="sec">Descargar auditoría CSV</button> <button id="aplicar" class="ok">Actualizar stock del sistema con stock físico</button> <button id="conciliarTodas" class="sec" hidden>Conciliar octubre completo (todas las familias)</button> <button id="conciliarHistorico" class="sec" hidden>Guardar conciliación histórica de octubre</button> <button id="cerrar" class="peligro">Cerrar inventario del mes</button> <button id="regularizarCerrar" class="ok">Regularizar y cerrar mes</button></div><p id="avisoConciliacion" style="font-size:13px;color:#475569"></p>
+</div></main></div>
+<dialog id="confirmacionCierre" aria-labelledby="confirmacionTitulo" aria-describedby="confirmacionTexto"><h2 id="confirmacionTitulo">Confirmar operación de inventario</h2><p id="confirmacionTexto"></p><div class="confirmacionAcciones"><button type="button" id="cancelarConfirmacion" class="sec">Cancelar</button><button type="button" id="aceptarConfirmacion" class="ok">Confirmar operación</button></div></dialog>
+<script type="module" src="JS/cierre-inventario.js?v=20261217r6"></script></body></html>
