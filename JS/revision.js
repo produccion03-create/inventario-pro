@@ -6,29 +6,60 @@ import {precioBase,precioRecuento,pendienteRecuento,resumenRecuento,numero,aviso
 import {db,collection,getDocs,getDoc,query,where,doc,setDoc,serverTimestamp} from "./firebase.js?v=20261217r4";
 import {FAMILIAS,familiaDe,normalizarFamilia} from "./familias.js?v=20261217r4";
 const familiaSelect=document.getElementById("familia"),mesSelect=document.getElementById("mesRevision"),tbody=document.getElementById("tablaRevision"),resumen=document.getElementById("resumen");
-let productos=[],revisiones=new Map();
+let productos=[],revisiones=new Map(),cerrado=false,mesCargado=null,secuenciaMes=0;
+const estadoMes=document.getElementById("estadoMesRevision");
 const ahora=new Date(),mesActual=`${ahora.getFullYear()}-${String(ahora.getMonth()+1).padStart(2,"0")}`;
 mesSelect.value=mesActual;
 const mesElegido=()=>mesSelect.value||mesActual;
 const t=v=>String(v??"").trim(), n=numero;
 function esc(v){return t(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;")}
-async function cargarDatos(){
- const anterior=familiaSelect.value;
- const [ps,rs]=await Promise.all([leerVista("productos",{forzar:true}),getDocsFromServer(query(collection(db,"revisionesStock"),where("mes","==",mesElegido())))]);
- productos=ps.filas.map(p=>({...p})).filter(p=>FAMILIAS.includes(familiaDe(p)));
- revisiones.clear();rs.forEach(d=>{const r=d.data();if(r.mes===mesElegido()&&r.productoId)revisiones.set(r.productoId,r)});
- familiaSelect.innerHTML='<option value="">Selecciona una familia...</option>';
- FAMILIAS.forEach(f=>{const c=productos.filter(p=>familiaDe(p)===f).length;if(c){const o=document.createElement("option");o.value=f;o.textContent=`${f} (${c})`;familiaSelect.appendChild(o)}});
- familiaSelect.value=anterior; render();
+function articulosVista(){
+ if(!cerrado)return productos;
+ // Los artículos de un mes cerrado se obtienen del recuento persistido,
+ // no del catálogo que puede cambiar con altas, bajas o cambios de familia.
+ const actuales=new Map(productos.map(p=>[p.id,p]));
+ return [...revisiones].map(([id,r])=>{
+  const p={...(actuales.get(id)||{}),...r,id,familia:normalizarFamilia(r.familia),stock:r.stockSistema,nombre:r.nombreProducto};
+  if(r.fichaArticulo?.length===7){
+   [p.codigo,p.nombreMaterial,p.material,p.descripcion,p.color,p.proveedor,p.formato]=r.fichaArticulo;
+   p.fichaExcelCompleta=true;
+  }
+  return p;
+ }).filter(p=>FAMILIAS.includes(familiaDe(p)));
 }
-function lista(){return productos.filter(p=>familiaDe(p)===familiaSelect.value).sort(compararOrden)}
+async function cargarMes(){
+ const m=mesElegido(),turno=++secuenciaMes,anterior=familiaSelect.value;
+ mesCargado=null;familiaSelect.disabled=true;estadoMes.textContent="Consultando revisión…";
+ tbody.innerHTML='<tr><td colspan="12">Consultando revisión…</td></tr>';resumen.innerHTML="";
+ try{
+  const [rs,cs]=await Promise.all([getDocsFromServer(query(collection(db,"revisionesStock"),where("mes","==",m))),getDocFromServer(doc(db,"cierresInventario",m))]);
+  if(turno!==secuenciaMes||m!==mesElegido())return;
+  cerrado=!!(cs.exists()&&cs.data().cerrado);
+  revisiones.clear();rs.forEach(d=>{const r=d.data();if(r.mes===m&&r.productoId)revisiones.set(r.productoId,r)});
+  const vista=articulosVista();
+  familiaSelect.innerHTML='<option value="">Selecciona una familia...</option>';
+  FAMILIAS.forEach(f=>{const c=vista.filter(p=>familiaDe(p)===f).length;if(c){const o=document.createElement("option");o.value=f;o.textContent=`${f} (${c})`;familiaSelect.appendChild(o)}});
+  familiaSelect.value=anterior;mesCargado=m;
+  estadoMes.textContent=cerrado?"🔒 Inventario cerrado. Las diferencias del recuento son históricas, no ajustes pendientes. Solo lectura.":"";
+  render();
+ }catch(e){if(turno===secuenciaMes){estadoMes.textContent="No se pudo consultar la revisión: "+e.message;console.error(e);}}
+ finally{if(turno===secuenciaMes)familiaSelect.disabled=false;}
+}
+async function cargarDatos(){
+ const ps=await leerVista("productos",{forzar:true});
+ productos=ps.filas.map(p=>({...p})).filter(p=>FAMILIAS.includes(familiaDe(p)));
+ await cargarMes();
+}
+function lista(){return articulosVista().filter(p=>familiaDe(p)===familiaSelect.value).sort(compararOrden)}
 function resumenUI(l){if(!l.length){resumen.innerHTML="";return}const r=l.filter(p=>revisiones.get(p.id)?.revisado).length;resumen.innerHTML=`<span class="chip">Total: ${l.length}</span><span class="chip">Revisados: ${r}</span><span class="chip">Pendientes: ${l.length-r}</span><span class="chip">Mes: ${mesElegido()}</span>`}
 function render(){
+ if(mesCargado!==mesElegido())return;
  const l=lista();if(!familiaSelect.value){tbody.innerHTML='<tr><td colspan="12">Selecciona una familia.</td></tr>';resumenUI([]);return}
- tbody.innerHTML=l.map(p=>{const r=revisiones.get(p.id),f=r?.stockFisico??"",base=r?.stockSistema??p.stock,d=f===""?"":n(f)-n(base),ok=!!r?.revisado;return `<tr data-id="${p.id}" class="${ok?"revisado":""}">${celdasArticulo(p)}<td>${n(base)}</td><td><input class="stock-fisico" type="number" step="any" inputmode="decimal" value="${f}"></td><td class="diferencia">${d===""?"—":d}</td><td><input class="check-revisado" type="checkbox" ${ok?"checked":""}></td><td class="estado">${ok?"✓ Revisado":"Pendiente"}</td></tr>`}).join("");
+ tbody.innerHTML=l.map(p=>{const r=revisiones.get(p.id),f=r?.stockFisico??"",base=r?.stockSistema??p.stock,d=f===""?"":n(f)-n(base),ok=!!r?.revisado;return `<tr data-id="${p.id}" class="${ok?"revisado":""}">${celdasArticulo(p)}<td>${n(base)}</td><td><input class="stock-fisico" type="number" step="any" inputmode="decimal" value="${f}" ${cerrado?"disabled":""}></td><td class="diferencia">${d===""?"—":d}</td><td><input class="check-revisado" type="checkbox" ${ok?"checked":""} ${cerrado?"disabled":""}></td><td class="estado">${ok?(cerrado?"✓ Cerrado":"✓ Revisado"):"Pendiente"}</td></tr>`}).join("");
  resumenUI(l);
 }
 async function guardar(tr,ok=true){
+ if(cerrado||mesCargado!==mesElegido())return;
  const p=productos.find(x=>x.id===tr.dataset.id),input=tr.querySelector(".stock-fisico"),check=tr.querySelector(".check-revisado"),estado=tr.querySelector(".estado"),dif=tr.querySelector(".diferencia");
  const cierre=await getDocFromServer(doc(db,"cierresInventario",mesElegido())); if(cierre.exists()&&cierre.data().cerrado){alert("Mes cerrado: no se puede modificar el recuento.");render();return;}
  const actual=await getDocFromServer(doc(db,"productos",p.id));if(!actual.exists()){alert("Producto no encontrado");return;} Object.assign(p,actual.data());invalidarFicha(p);
@@ -38,14 +69,7 @@ async function guardar(tr,ok=true){
  const datos={fichaArticulo:camposArticulo(p),productoId:p.id,codigo:p.codigo||"",nombreProducto:p.nombre||"",familia:familiaDe(p),subfamilia:p.subfamilia||"",material:p.material||"",descripcion:p.descripcion||"",formato:p.formato||"",precioRevision:revisiones.get(p.id)?.precioRevision??precioBase(p),stockSistema:n(revisiones.get(p.id)?.stockSistema??p.stock),stockFisico:fisico,diferencia:fisico-n(revisiones.get(p.id)?.stockSistema??p.stock),mes:mesElegido(),revisado:ok,fechaRevision:serverTimestamp()};
  try{await setDoc(doc(db,"revisionesStock",`${mesElegido()}_${p.id}`),datos,{merge:true});revisiones.set(p.id,{...datos});dif.textContent=datos.diferencia;check.checked=ok;tr.classList.toggle("revisado",ok);estado.textContent=ok?"✓ Revisado":"Pendiente";resumenUI(lista())}catch(e){console.error(e);estado.textContent="Error";alert(`No se pudo guardar: ${e.message}`)}finally{tr.classList.remove("guardando")}
 }
-mesSelect.addEventListener("change",async()=>{
- const familiaAnterior=familiaSelect.value;
- revisiones.clear();
- const rs=await getDocsFromServer(query(collection(db,"revisionesStock"),where("mes","==",mesElegido())));
- rs.forEach(d=>{const r=d.data();if(r.mes===mesElegido()&&r.productoId)revisiones.set(r.productoId,r)});
- if(familiaAnterior) familiaSelect.value=familiaAnterior;
- render();
-});
+mesSelect.addEventListener("change",cargarMes);
 familiaSelect.addEventListener("change",render);
 tbody.addEventListener("focusin",e=>{const tr=e.target.closest("tr[data-id]");if(tr){tbody.querySelectorAll(".activa").forEach(x=>x.classList.remove("activa"));tr.classList.add("activa")}});
 tbody.addEventListener("input",e=>{if(!e.target.classList.contains("stock-fisico"))return;const tr=e.target.closest("tr"),p=productos.find(x=>x.id===tr.dataset.id),c=tr.querySelector(".diferencia");c.textContent=e.target.value===""?"—":Number(e.target.value)-n(revisiones.get(p.id)?.stockSistema??p.stock)});
@@ -55,7 +79,7 @@ tbody.addEventListener("keydown",async e=>{if(!e.target.classList.contains("stoc
 cargarDatos().catch(e=>{console.error(e);tbody.innerHTML=`<tr><td colspan="12">Error: ${esc(e.message)}</td></tr>`});
 // Exportación de solo lectura: consulta directamente los recuentos persistidos.
 async function exportar(tipo){
- const m=mesElegido(),f=familiaSelect.value;if(!f)return alert("Selecciona una familia.");
+ const m=mesElegido(),f=familiaSelect.value;if(mesCargado!==m)return alert("Espera a que termine la consulta.");if(!f)return alert("Selecciona una familia.");
  const rs=await getDocsFromServer(query(collection(db,"revisionesStock"),where("mes","==",mesElegido())));
  const registros=rs.docs.map(d=>d.data()).filter(r=>r.mes===m&&normalizarFamilia(r.familia)===f&&r.productoId);
  const ids=new Set();for(const r of registros){if(ids.has(r.productoId))throw Error("Revisiones duplicadas: no se puede generar un informe fiable.");ids.add(r.productoId);}
@@ -66,7 +90,7 @@ async function exportar(tipo){
  return [...(r?.fichaArticulo?.length===7?r.fichaArticulo:camposArticulo(p)),a??"",b??"",a!==null&&b!==null?b-a:"",c??"",b!==null&&c!==null?b*c:"",a!==null&&b!==null&&c!==null?(b-a)*c:"",r?.revisado?"Revisado":"Pendiente",r&&pendienteRecuento(r,p)?"Sin rendimiento; excluido":""];
  });
  const totalRevisado=resumenRecuento(registros,new Map(ps.map(p=>[p.id,p])));
- const head=[...cabeceraArticulo,"Stock al revisar","Stock físico","Diferencia","Precio EUR","Valor físico EUR","Variación EUR","Estado","Criterio valoración"];
+ const head=[...cabeceraArticulo,"Stock al revisar","Stock físico","Diferencia al revisar","Precio EUR","Valor físico EUR","Variación EUR","Estado","Criterio valoración"];
  const nombre=`revision_${m}_${f.replaceAll(" ","_")}`;
  if(tipo==="csv"){
  const q=v=>'"'+String(typeof v==="number"?String(v).replace(".",","):v??"").replaceAll('"','""')+'"';
