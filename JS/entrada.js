@@ -1,3 +1,4 @@
+import {movimientosActivos} from "./estado-movimientos.js?v=20261221r8";
 import {compararOrden,proveedorOrden} from "./orden-stock.js?v=20261217r4";
 import {db,collection,getDocs,doc,updateDoc,addDoc,serverTimestamp} from "./firebase.js?v=20261217r4";
 import {familiaDe} from "./familias.js?v=20261217r4";
@@ -93,7 +94,7 @@ function pintar(){
 async function cargar(){
  const[ps,ms]=await Promise.all([getDocs(collection(db,"productos")),getDocs(collection(db,"movimientos"))]);
  productos=ps.docs.map(d=>({id:d.id,...d.data()})).sort(compararOrden);
- movimientos=ms.docs.map(d=>({id:d.id,...d.data()}));
+ movimientos=movimientosActivos(ms.docs.map(d=>({id:d.id,...d.data()})));
  producto.value=""; seleccionado=null; datosProducto.innerHTML=""; pintar();
 }
 buscadorProducto.oninput=mostrarResultadosProducto;

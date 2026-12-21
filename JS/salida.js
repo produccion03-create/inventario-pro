@@ -1,3 +1,4 @@
+import {movimientosActivos} from "./estado-movimientos.js?v=20261221r8";
 import {
     db,
     collection,
@@ -92,7 +93,7 @@ async function cargar(){
     ]);
 
     productos = ps.docs.map(d => ({id:d.id,...d.data()}));
-    movimientos = ms.docs.map(d => ({id:d.id,...d.data()}));
+    movimientos = movimientosActivos(ms.docs.map(d => ({id:d.id,...d.data()})));
     sumaSalidas=new Map();
     for(const m of movimientos)if(m.tipo==="Salida")sumaSalidas.set(m.entradaOrigenId,(sumaSalidas.get(m.entradaOrigenId)||0)+Number(m.cantidad||0));
 

@@ -1,4 +1,5 @@
-import {leerVista} from "./vista-stock.js?v=20261217r4";
+import {movimientosActivos} from "./estado-movimientos.js?v=20261221r8";
+import {leerVista} from "./vista-stock.js?v=20261221r8";
 import {cargarPDF} from "./exportaciones.js?v=20261217r4";
 import {runTransaction,getDocsFromServer,getDocFromServer} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js?v=20261217r4";
@@ -25,7 +26,7 @@ async function cargar(conMovimientos=false){
  if(conMovimientos)consultas.push(getDocsFromServer(collection(db,"movimientos")));
  const [ps,rs,cs,ms]=await Promise.all(consultas);
  if(m!==mes.value||f!==familia.value)throw Error("Selección cambiada. Actualiza el resumen.");
- movs=ms?ms.docs.map(d=>d.data()):[];
+ movs=ms?movimientosActivos(ms.docs.map(d=>d.data())):[];
  productos=new Map(ps.filas.map(p=>[p.id,p]));
  revs=rs.docs.map(d=>({id:d.id,...d.data()})).filter(r=>{
    // Solo revisiones creadas por la pantalla actual y pertenecientes

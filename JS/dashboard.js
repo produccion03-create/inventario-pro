@@ -1,5 +1,5 @@
 import {autenticacion,db,collection,query,where,getDocsFromServer} from "./firebase.js?v=20261217r4";
-import {leerVista,barraLectura,vigente} from "./vista-stock.js?v=20261217r4";
+import {leerVista,barraLectura,vigente} from "./vista-stock.js?v=20261221r8";
 import {paginador} from "./paginacion.js?v=20261217r4";
 
 import {numero as num,productoActual,resumenInventario,resumenRecuento,avisoValoracion} from "./datos-stock.js?v=20261217r5";

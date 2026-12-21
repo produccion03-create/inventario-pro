@@ -1,6 +1,7 @@
+import {movimientosActivos,movimientosAnulados} from "./estado-movimientos.js?v=20261221r8";
 // Caché breve de consultas de SOLO LECTURA. Nunca se usa para autorizar escrituras.
 import {autenticacion,auth,db,collection,getDocsFromServer} from "./firebase.js?v=20261217r4";
-const TTL=60000, prefijo="inventario-vista-v1:", memoria=new Map(), solicitudes=new Map();
+const TTL=60000, prefijo="inventario-vista-v2:", memoria=new Map(), solicitudes=new Map();
 const recarga=globalThis.performance?.getEntriesByType?.("navigation")?.[0]?.type==="reload";
 const consultadas=new Set();
 export const TOKEN_STOCK="inventarioStockActualizado";
@@ -26,7 +27,9 @@ export async function leerVista(nombre,{forzar=false}={}){
   for(let intento=0;intento<2;intento++){
    const sello=token();
    const snap=await getDocsFromServer(collection(db,nombre));
-   const nuevo={filas:snap.docs.map(d=>({...d.data(),id:d.id})),fecha:Date.now(),token:sello};
+   const filas=snap.docs.map(d=>({...d.data(),id:d.id}));
+   const nuevo={filas:nombre==="movimientos"?movimientosActivos(filas):filas,fecha:Date.now(),token:sello};
+   if(nombre==="movimientos")nuevo.anulados=movimientosAnulados(filas);
    if(token()===sello){guardar(k,nuevo);return nuevo;}
   }
   throw Error("El inventario cambió durante la consulta. Pulsa Actualizar.");
