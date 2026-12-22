@@ -8,16 +8,26 @@ export function esPlancha(p){
  const formato=norm(p.formato||p.fichaArticulo?.[6]||camposArticulo(p)[6]);
  return familiaDe(p)==="Stock de planchas" && (/^planchas?$/.test(formato)||(!formato&&/-\s*plancha$/i.test(p.nombre||"")));
 }
-export function esEVAEn(p){
- return familiaDe(p)==="Stock de planchas"&&norm(camposArticulo(p)[5]||p.proveedor||p.ubicacion)==="eva en";
+// Provisional desde diciembre: estos proveedores conservan ambos formatos
+// y usan el precio base guardado, que en las parejas auditadas es el mismo.
+const proveedoresPrecioIgual=new Set(["eva en","espigas","espigas 28mm","epdm","marmol","tacos wip","eva naup","eva naup panal suelo","eva bandeletas"]);
+export function esPrecioProvisionalIgual(p){
+ if(familiaDe(p)!=="Stock de planchas")return false;
+ const ficha=camposArticulo(p);
+ const prov=norm(ficha[5]||p.proveedor||p.ubicacion).normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+ if(prov)return proveedoresPrecioIgual.has(prov);
+ // Solo identificar por descripción cuando no hay proveedor y el
+ // material está expresamente indicado; nunca inferir por un color.
+ return /\bEVA[ -]NAUP\b|\bEVA[ -]EPDM\b|\bPR-ESPIGAS-28\b|\bEVA[ -]BANDELETAS\b/i.test([ficha[1],ficha[3],p.nombre,p.descripcion].join(" "));
 }
 export function rendimiento(p){return [p.proveedor,p.ubicacion,p.material,p.fichaArticulo?.[5],camposArticulo(p)[5]].some(v=>norm(v)==="eva nau")?8:0;}
 // Regla de valoración de los informes de noviembre: la plancha sin
 // rendimiento no se valora. No se pone a cero ni el stock ni el precio guardado.
 const pendienteHistorico=p=>esPlancha(p)&&rendimiento(p)===0;
-export function pendienteValor(p){return pendienteHistorico(p)&&!esPlanchaDirecta(p)&&!esEVAEn(p);}
+export function pendienteValor(p){return pendienteHistorico(p)&&!esPlanchaDirecta(p)&&!esPrecioProvisionalIgual(p);}
 export function precioDe(p){
  if(pendienteValor(p))return 0;
+ if(esPrecioProvisionalIgual(p))return precioBase(p);
  return esPlancha(p)&&rendimiento(p)===8?precioBase(p)/8:precioBase(p);
 }
 export function productoActual(p){return {...p,stock:numero(p.stock),precio:precioDe(p),valorPendiente:pendienteValor(p)};}
@@ -33,7 +43,10 @@ export function pendienteRecuento(r,p={}){return r.mes>="2026-11"&&(r.mes<"2026-
 export function precioRecuento(r,p={}){
  if(r.mes<"2026-11")return numero(r.precioRevision==null||r.precioRevision===""?precioBase(p):r.precioRevision);
  const ficha=fichaRecuento(r,p);
- if(r.mes<"2026-12"&&pendienteHistorico(ficha))return 0;
+ if(r.mes<"2026-12"){
+  if(pendienteHistorico(ficha))return 0;
+  return esPlancha(ficha)&&rendimiento(ficha)===8?precioBase(ficha)/8:precioBase(ficha);
+ }
  return precioDe(ficha);
 }
 export function avisoValoracion(){
@@ -42,7 +55,7 @@ export function avisoValoracion(){
  if(!titulo)return;
  const nota=document.createElement("p");
  nota.className="aviso-valoracion";
- nota.textContent="Desde diciembre: EVA SEA y EVA YOGA valorados por plancha al precio base (1:1); EVA EN con tacos y planchas al mismo precio unitario provisional; EVA NAU a 8 planchas por taco. Otras planchas sin rendimiento mantienen su stock y precio base sin valoración. Los recuentos anteriores conservan su criterio original.";
+ nota.textContent="Desde diciembre: EVA SEA y EVA YOGA valorados por plancha al precio base (1:1); EVA EN, Espigas, EPDM, Mármol, TACOS WIP, EVA NAUP y EVA Bandeletas: tacos y planchas al mismo precio unitario provisional; EVA NAU a 8 planchas por taco. Otras planchas sin rendimiento mantienen su stock y precio base sin valoración. Los recuentos anteriores conservan su criterio original.";
  titulo.insertAdjacentElement("afterend",nota);
 }
 
