@@ -1,7 +1,7 @@
 import {leerVista,vigente,barraLectura,fechaMovimiento} from "./vista-stock.js?v=20261222r9";
 import {cargarPDF,cargarExcel} from "./exportaciones.js?v=20261217r4";
 import {compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js?v=20261217r4";
-import {productoActual,resumenInventario,avisoValoracion} from "./datos-stock.js?v=20261222r14";
+import {productoActual,resumenInventario,avisoValoracion} from "./datos-stock.js?v=20261222r15";
 import {familiaDe} from "./familias.js?v=20261217r4";
 
 

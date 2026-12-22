@@ -18,16 +18,17 @@ export function esPrecioProvisionalIgual(p){
  if(prov)return proveedoresPrecioIgual.has(prov);
  // Solo identificar por descripción cuando no hay proveedor y el
  // material está expresamente indicado; nunca inferir por un color.
- return /\bEVA[ -]NAUP\b|\bEVA[ -]EPDM\b|\bPR-ESPIGAS-28\b|\bEVA[ -]BANDELETAS\b/i.test([ficha[1],ficha[3],p.nombre,p.descripcion].join(" "));
+ return /\bEVA[ -]NAUP\b|\bEVA[ -]EPDM\b|\b(?:PR-)?ESPIGAS-28\b|\bEVA[ -]EN\b|\bEVA[ -]BANDELETAS\b/i.test([ficha[1],ficha[3],p.nombre,p.descripcion].join(" "));
 }
 export function rendimiento(p){return [p.proveedor,p.ubicacion,p.material,p.fichaArticulo?.[5],camposArticulo(p)[5]].some(v=>norm(v)==="eva nau")?8:0;}
 // Regla de valoración de los informes de noviembre: la plancha sin
 // rendimiento no se valora. No se pone a cero ni el stock ni el precio guardado.
 const pendienteHistorico=p=>esPlancha(p)&&rendimiento(p)===0;
-export function pendienteValor(p){return pendienteHistorico(p)&&!esPlanchaDirecta(p)&&!esPrecioProvisionalIgual(p);}
+export const precioDirectoConfirmado=p=>esPlancha(p)&&p.precioBaseEsPlancha===true;
+export function pendienteValor(p){return pendienteHistorico(p)&&!esPlanchaDirecta(p)&&!esPrecioProvisionalIgual(p)&&!precioDirectoConfirmado(p);}
 export function precioDe(p){
  if(pendienteValor(p))return 0;
- if(esPrecioProvisionalIgual(p))return precioBase(p);
+ if(precioDirectoConfirmado(p)||esPrecioProvisionalIgual(p))return precioBase(p);
  return esPlancha(p)&&rendimiento(p)===8?precioBase(p)/8:precioBase(p);
 }
 export function productoActual(p){return {...p,stock:numero(p.stock),precio:precioDe(p),valorPendiente:pendienteValor(p)};}
@@ -36,8 +37,8 @@ function fichaRecuento(r,p={}){
  const ficha=completa?r.fichaArticulo:camposArticulo(p);
  const precio=r.precioRevision==null||r.precioRevision===""?precioBase(p):r.precioRevision;
  // Una ficha histórica completa prevalece sobre cualquier edición posterior.
- if(completa)return {familia:r.familia||familiaDe(p),nombre:r.nombreProducto||ficha[1],nombreMaterial:ficha[1],material:ficha[2],descripcion:ficha[3],proveedor:ficha[5],formato:ficha[6],fichaArticulo:ficha,fichaExcelCompleta:true,precio};
- return {...p,...r,familia:r.familia||familiaDe(p),formato:ficha[6]||r.formato||p.formato,proveedor:ficha[5]||p.proveedor,precio};
+ if(completa)return {familia:r.familia||familiaDe(p),nombre:r.nombreProducto||ficha[1],nombreMaterial:ficha[1],material:ficha[2],descripcion:ficha[3],proveedor:ficha[5],formato:ficha[6],fichaArticulo:ficha,fichaExcelCompleta:true,precio,precioBaseEsPlancha:r.precioBaseEsPlanchaRevision===true};
+ return {...p,...r,familia:r.familia||familiaDe(p),formato:ficha[6]||r.formato||p.formato,proveedor:ficha[5]||p.proveedor,precio,precioBaseEsPlancha:r.precioBaseEsPlanchaRevision??p.precioBaseEsPlancha??false};
 }
 export function pendienteRecuento(r,p={}){return r.mes>="2026-11"&&(r.mes<"2026-12"?pendienteHistorico:pendienteValor)(fichaRecuento(r,p));}
 export function precioRecuento(r,p={}){
@@ -55,7 +56,7 @@ export function avisoValoracion(){
  if(!titulo)return;
  const nota=document.createElement("p");
  nota.className="aviso-valoracion";
- nota.textContent="Desde diciembre: EVA SEA y EVA YOGA valorados por plancha al precio base (1:1); EVA EN, Espigas, EPDM, Mármol, TACOS WIP, EVA NAUP y EVA Bandeletas: tacos y planchas al mismo precio unitario provisional; EVA NAU a 8 planchas por taco. Otras planchas sin rendimiento mantienen su stock y precio base sin valoración. Los recuentos anteriores conservan su criterio original.";
+ nota.textContent="Desde diciembre: EVA SEA y EVA YOGA valorados por plancha al precio base (1:1); EVA EN, Espigas, EPDM, Mármol, TACOS WIP, EVA NAUP y EVA Bandeletas: tacos y planchas al mismo precio unitario provisional; EVA NAU a 8 planchas por taco. Las planchas con precio unitario confirmado se valoran directamente. Otras planchas sin rendimiento mantienen su stock y precio base sin valoración. Los recuentos anteriores conservan su criterio original.";
  titulo.insertAdjacentElement("afterend",nota);
 }
 

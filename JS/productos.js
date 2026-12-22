@@ -3,7 +3,7 @@ import {leerVista,vigente,barraLectura} from "./vista-stock.js?v=20261222r9";
 import {paginador} from "./paginacion.js?v=20261217r4";
 import {getDocsFromServer,getDocFromServer} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js?v=20261217r4";
-import {precioDe,numero,precioBase,rendimiento,pendienteValor,avisoValoracion} from "./datos-stock.js?v=20261222r14";
+import {precioDe,numero,precioBase,rendimiento,pendienteValor,avisoValoracion} from "./datos-stock.js?v=20261222r15";
 console.log("PRODUCTOS.JS CARGADO");
 
 import {
@@ -77,7 +77,7 @@ async function guardarProducto() {
             categoria,
             familia: categoria,
             stock,
-            precio,planchasPorTaco,
+            precio,planchasPorTaco,precioBaseEsPlancha:formato.toLowerCase()==="plancha"&&document.getElementById("precioBaseEsPlancha").checked,
             stockMinimo,
             proveedor,
             ubicacion: proveedor,
@@ -96,7 +96,7 @@ document.getElementById("color").value="";
 
         document.getElementById("categoria").value = "";
         document.getElementById("stock").value = "";
-        document.getElementById("precio").value = "";document.getElementById("planchasPorTaco").value="";
+        document.getElementById("precio").value = "";document.getElementById("planchasPorTaco").value="";document.getElementById("precioBaseEsPlancha").checked=false;
         document.getElementById("stockMinimo").value = 5;
         document.getElementById("proveedor").value = "";
         document.getElementById("formato").value = "";
@@ -293,6 +293,7 @@ document.getElementById("editarFormato").value=ficha[6];
             document.getElementById("editarStock").value = p.stock;
             document.getElementById("editarPrecio").value = precioBase(p);document.getElementById("editarPlanchasPorTaco").value=rendimiento(p)||"";
             document.getElementById("editarStockMinimo").value = p.stockMinimo ?? 5;
+            document.getElementById("editarPrecioBaseEsPlancha").checked=p.precioBaseEsPlancha===true;
             
             
 
@@ -331,7 +332,7 @@ color:document.getElementById("editarColor").value.trim(),
                 categoria: familiaCanonica(document.getElementById("editarCategoria").value),
                 familia: familiaCanonica(document.getElementById("editarCategoria").value),
                 stock: Number(document.getElementById("editarStock").value),
-                precio: Number(document.getElementById("editarPrecio").value),planchasPorTaco,
+                precio: Number(document.getElementById("editarPrecio").value),planchasPorTaco,precioBaseEsPlancha:document.getElementById("editarFormato").value.trim().toLowerCase()==="plancha"&&document.getElementById("editarPrecioBaseEsPlancha").checked,
                 stockMinimo: Number(document.getElementById("editarStockMinimo").value) || 5,
                 proveedor: document.getElementById("editarProveedor").value.trim(),
                 ubicacion: document.getElementById("editarProveedor").value.trim(),

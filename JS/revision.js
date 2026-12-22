@@ -2,7 +2,7 @@ import {leerVista} from "./vista-stock.js?v=20261222r9";
 import {getDocsFromServer,getDocFromServer} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {cargarPDF} from "./exportaciones.js?v=20261217r4";
 import {invalidarFicha,compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js?v=20261217r4";
-import {precioBase,precioRecuento,pendienteRecuento,resumenRecuento,numero,avisoValoracion} from "./datos-stock.js?v=20261222r14";
+import {precioBase,precioRecuento,pendienteRecuento,resumenRecuento,numero,avisoValoracion} from "./datos-stock.js?v=20261222r15";
 import {db,collection,getDocs,getDoc,query,where,doc,setDoc,serverTimestamp} from "./firebase.js?v=20261217r4";
 import {FAMILIAS,familiaDe,normalizarFamilia} from "./familias.js?v=20261217r4";
 const familiaSelect=document.getElementById("familia"),mesSelect=document.getElementById("mesRevision"),tbody=document.getElementById("tablaRevision"),resumen=document.getElementById("resumen");
@@ -66,7 +66,7 @@ async function guardar(tr,ok=true){
  if(input.value===""){if(ok){alert("Introduce el stock físico.");check.checked=false;input.focus()}return}
  const fisico=Number(input.value);if(!Number.isFinite(fisico)||fisico<0){alert("Stock físico no válido.");check.checked=false;return}
  tr.classList.add("guardando");estado.textContent="Guardando...";
- const datos={fichaArticulo:camposArticulo(p),productoId:p.id,codigo:p.codigo||"",nombreProducto:p.nombre||"",familia:familiaDe(p),subfamilia:p.subfamilia||"",material:p.material||"",descripcion:p.descripcion||"",formato:p.formato||"",precioRevision:revisiones.get(p.id)?.precioRevision??precioBase(p),stockSistema:n(revisiones.get(p.id)?.stockSistema??p.stock),stockFisico:fisico,diferencia:fisico-n(revisiones.get(p.id)?.stockSistema??p.stock),mes:mesElegido(),revisado:ok,fechaRevision:serverTimestamp()};
+ const datos={fichaArticulo:camposArticulo(p),productoId:p.id,codigo:p.codigo||"",nombreProducto:p.nombre||"",familia:familiaDe(p),subfamilia:p.subfamilia||"",material:p.material||"",descripcion:p.descripcion||"",formato:p.formato||"",precioRevision:revisiones.get(p.id)?.precioRevision??precioBase(p),precioBaseEsPlanchaRevision:revisiones.has(p.id)?revisiones.get(p.id).precioBaseEsPlanchaRevision===true:p.precioBaseEsPlancha===true,stockSistema:n(revisiones.get(p.id)?.stockSistema??p.stock),stockFisico:fisico,diferencia:fisico-n(revisiones.get(p.id)?.stockSistema??p.stock),mes:mesElegido(),revisado:ok,fechaRevision:serverTimestamp()};
  try{await setDoc(doc(db,"revisionesStock",`${mesElegido()}_${p.id}`),datos,{merge:true});revisiones.set(p.id,{...datos});dif.textContent=datos.diferencia;check.checked=ok;tr.classList.toggle("revisado",ok);estado.textContent=ok?"✓ Revisado":"Pendiente";resumenUI(lista())}catch(e){console.error(e);estado.textContent="Error";alert(`No se pudo guardar: ${e.message}`)}finally{tr.classList.remove("guardando")}
 }
 mesSelect.addEventListener("change",cargarMes);
