@@ -2,7 +2,7 @@ import {leerVista} from "./vista-stock.js?v=20261222r9";
 import {getDocsFromServer,getDocFromServer} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {cargarPDF} from "./exportaciones.js?v=20261217r4";
 import {invalidarFicha,compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js?v=20261217r4";
-import {precioBase,precioRecuento,pendienteRecuento,resumenRecuento,numero,avisoValoracion} from "./datos-stock.js?v=20261222r15";
+import {precioBase,precioRecuento,pendienteRecuento,resumenRecuento,numero,avisoValoracion} from "./datos-stock.js?v=20261222r16";
 import {db,collection,getDocs,getDoc,query,where,doc,setDoc,serverTimestamp} from "./firebase.js?v=20261217r4";
 import {FAMILIAS,familiaDe,normalizarFamilia} from "./familias.js?v=20261217r4";
 const familiaSelect=document.getElementById("familia"),mesSelect=document.getElementById("mesRevision"),tbody=document.getElementById("tablaRevision"),resumen=document.getElementById("resumen");

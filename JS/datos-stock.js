@@ -10,7 +10,7 @@ export function esPlancha(p){
 }
 // Provisional desde diciembre: estos proveedores conservan ambos formatos
 // y usan el precio base guardado, que en las parejas auditadas es el mismo.
-const proveedoresPrecioIgual=new Set(["eva en","espigas","espigas 28mm","epdm","marmol","tacos wip","eva naup","eva naup panal suelo","eva bandeletas"]);
+const proveedoresPrecioIgual=new Set(["eva en","espigas","espigas 28mm","epdm","marmol","tacos wip","eva naup","eva naup panal suelo","eva bandeletas","pemarsa","colchoneta pemarsa","personalizadas","personalizados"]);
 export function esPrecioProvisionalIgual(p){
  if(familiaDe(p)!=="Stock de planchas")return false;
  const ficha=camposArticulo(p);
@@ -56,7 +56,7 @@ export function avisoValoracion(){
  if(!titulo)return;
  const nota=document.createElement("p");
  nota.className="aviso-valoracion";
- nota.textContent="Desde diciembre: EVA SEA y EVA YOGA valorados por plancha al precio base (1:1); EVA EN, Espigas, EPDM, Mármol, TACOS WIP, EVA NAUP y EVA Bandeletas: tacos y planchas al mismo precio unitario provisional; EVA NAU a 8 planchas por taco. Las planchas con precio unitario confirmado se valoran directamente. Otras planchas sin rendimiento mantienen su stock y precio base sin valoración. Los recuentos anteriores conservan su criterio original.";
+ nota.textContent="Desde diciembre: EVA SEA y EVA YOGA valorados por plancha al precio base (1:1); EVA EN, Espigas, EPDM, Mármol, TACOS WIP, EVA NAUP, EVA Bandeletas, PEMARSA, Colchoneta PEMARSA y Personalizadas: tacos y planchas al mismo precio unitario provisional; EVA NAU a 8 planchas por taco. Las planchas con precio unitario confirmado se valoran directamente. Otras planchas sin rendimiento mantienen su stock y precio base sin valoración. Los recuentos anteriores conservan su criterio original.";
  titulo.insertAdjacentElement("afterend",nota);
 }
 
