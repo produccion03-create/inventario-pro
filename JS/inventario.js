@@ -23,7 +23,7 @@ async function encontrado(decodedText) {
 
     const datos = await getDocs(consulta);
 
-    if (datos.empty) {
+    if (datos.docs.every(d=>d.data().archivadoEVASea===true)) {
 
         document.getElementById("producto").innerHTML =
         "<h2>❌ Producto no encontrado</h2>";
@@ -32,7 +32,7 @@ async function encontrado(decodedText) {
 
     }
 
-    productoActual = datos.docs.map(d=>({...d.data(),id:d.id})).sort(compararOrden).at(-1);
+    productoActual = datos.docs.map(d=>({...d.data(),id:d.id})).filter(p=>p.archivadoEVASea!==true).sort(compararOrden).at(-1);
 
     document.getElementById("producto").innerHTML = `
 

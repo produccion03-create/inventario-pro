@@ -1,5 +1,5 @@
 import {movimientosDeEntradas} from "./estado-movimientos.js?v=20261221r8";
-import {leerVista,barraLectura,vigente,fechaMovimiento} from "./vista-stock.js?v=20261221r8";
+import {leerVista,barraLectura,vigente,fechaMovimiento} from "./vista-stock.js?v=20261222r9";
 import {paginador} from "./paginacion.js?v=20261217r4";
 let movimientos=[],vista=null,cargando=false,sumaSalidas=new Map();
 const buscar=document.getElementById("buscar");

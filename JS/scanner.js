@@ -1,4 +1,4 @@
-import {precioDe,pendienteValor} from "./datos-stock.js?v=20261217r4";
+import {precioDe,pendienteValor} from "./datos-stock.js?v=20261222r9";
 import {
     db,
     collection,
@@ -33,7 +33,7 @@ async function encontrado(decodedText) {
 
         const datos = await getDocs(consulta);
 
-        if (datos.empty) {
+        if (datos.docs.every(d=>d.data().archivadoEVASea===true)) {
 
             resultado.innerHTML = `
                 <h2>❌ Producto no encontrado</h2>
@@ -50,6 +50,7 @@ async function encontrado(decodedText) {
 
         datos.forEach((documento) => {
 
+            if(documento.data().archivadoEVASea===true)return;
             documentoActual = documento.id;
             productoActual = documento.data();
 

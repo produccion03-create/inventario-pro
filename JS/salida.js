@@ -92,7 +92,7 @@ async function cargar(){
         getDocs(collection(db,"movimientos"))
     ]);
 
-    productos = ps.docs.map(d => ({id:d.id,...d.data()}));
+    productos = ps.docs.map(d => ({id:d.id,...d.data()})).filter(p=>p.archivadoEVASea!==true);
     movimientos = movimientosActivos(ms.docs.map(d => ({id:d.id,...d.data()})));
     sumaSalidas=new Map();
     for(const m of movimientos)if(m.tipo==="Salida")sumaSalidas.set(m.entradaOrigenId,(sumaSalidas.get(m.entradaOrigenId)||0)+Number(m.cantidad||0));

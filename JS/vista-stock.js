@@ -1,7 +1,8 @@
 import {movimientosActivos,movimientosAnulados} from "./estado-movimientos.js?v=20261221r8";
+import {productosActivos,productosArchivados} from "./catalogo-activo.js?v=20261222r9";
 // Caché breve de consultas de SOLO LECTURA. Nunca se usa para autorizar escrituras.
 import {autenticacion,auth,db,collection,getDocsFromServer} from "./firebase.js?v=20261217r4";
-const TTL=60000, prefijo="inventario-vista-v2:", memoria=new Map(), solicitudes=new Map();
+const TTL=60000, prefijo="inventario-vista-v3:", memoria=new Map(), solicitudes=new Map();
 const recarga=globalThis.performance?.getEntriesByType?.("navigation")?.[0]?.type==="reload";
 const consultadas=new Set();
 export const TOKEN_STOCK="inventarioStockActualizado";
@@ -28,8 +29,9 @@ export async function leerVista(nombre,{forzar=false}={}){
    const sello=token();
    const snap=await getDocsFromServer(collection(db,nombre));
    const filas=snap.docs.map(d=>({...d.data(),id:d.id}));
-   const nuevo={filas:nombre==="movimientos"?movimientosActivos(filas):filas,fecha:Date.now(),token:sello};
+   const nuevo={filas:nombre==="movimientos"?movimientosActivos(filas):nombre==="productos"?productosActivos(filas):filas,fecha:Date.now(),token:sello};
    if(nombre==="movimientos")nuevo.anulados=movimientosAnulados(filas);
+   if(nombre==="productos")nuevo.archivados=productosArchivados(filas);
    if(token()===sello){guardar(k,nuevo);return nuevo;}
   }
   throw Error("El inventario cambió durante la consulta. Pulsa Actualizar.");

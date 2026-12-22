@@ -93,7 +93,7 @@ function pintar(){
 }
 async function cargar(){
  const[ps,ms]=await Promise.all([getDocs(collection(db,"productos")),getDocs(collection(db,"movimientos"))]);
- productos=ps.docs.map(d=>({id:d.id,...d.data()})).sort(compararOrden);
+ productos=ps.docs.map(d=>({id:d.id,...d.data()})).filter(p=>p.archivadoEVASea!==true).sort(compararOrden);
  movimientos=movimientosActivos(ms.docs.map(d=>({id:d.id,...d.data()})));
  producto.value=""; seleccionado=null; datosProducto.innerHTML=""; pintar();
 }

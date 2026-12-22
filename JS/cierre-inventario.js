@@ -1,9 +1,9 @@
 import {movimientosActivos} from "./estado-movimientos.js?v=20261221r8";
-import {leerVista} from "./vista-stock.js?v=20261221r8";
+import {leerVista} from "./vista-stock.js?v=20261222r9";
 import {cargarPDF} from "./exportaciones.js?v=20261217r4";
 import {runTransaction,getDocsFromServer,getDocFromServer} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js?v=20261217r4";
-import {precioDe,precioRecuento,pendienteRecuento,productoActual,resumenInventario,resumenRecuento,pendienteValor,avisoValoracion} from "./datos-stock.js?v=20261217r5";
+import {precioDe,precioRecuento,pendienteRecuento,productoActual,resumenInventario,resumenRecuento,pendienteValor,avisoValoracion} from "./datos-stock.js?v=20261222r9";
 import {autenticacion,db,collection,getDocs,query,where,doc,setDoc,updateDoc,serverTimestamp,invalidarVistasStock} from "./firebase.js?v=20261217r4";
 import {FAMILIAS,normalizarFamilia,familiaDe} from "./familias.js?v=20261217r4";
 const F=FAMILIAS;
@@ -27,7 +27,7 @@ async function cargar(conMovimientos=false){
  const [ps,rs,cs,ms]=await Promise.all(consultas);
  if(m!==mes.value||f!==familia.value)throw Error("Selección cambiada. Actualiza el resumen.");
  movs=ms?movimientosActivos(ms.docs.map(d=>d.data())):[];
- productos=new Map(ps.filas.map(p=>[p.id,p]));
+ productos=new Map([...ps.filas,...(ps.archivados||[])].map(p=>[p.id,p]));
  revs=rs.docs.map(d=>({id:d.id,...d.data()})).filter(r=>{
    // Solo revisiones creadas por la pantalla actual y pertenecientes
    // a las cuatro familias válidas del inventario.
@@ -52,7 +52,7 @@ async function cargar(conMovimientos=false){
 function render(){
  const total=revs.length,revisados=revs.filter(r=>r.revisado).length,difs=revs.filter(r=>r.revisado&&Number(r.diferencia)!==0).length;
  const valorFisico=resumenRecuento(revs,productos).total;
- const actual=resumenInventario([...productos.values()].filter(p=>!familia.value||familiaDe(p)===familia.value).map(productoActual)).valorTotal;
+ const actual=resumenInventario([...productos.values()].filter(p=>p.archivadoEVASea!==true&&(!familia.value||familiaDe(p)===familia.value)).map(productoActual)).valorTotal;
  resumen.innerHTML=`<span class="chip">Revisados: ${revisados}</span><span class="chip">Diferencias históricas del recuento: ${difs}</span><span class="chip">Registros: ${total}</span><span class="chip">Valor físico de los revisados: ${valorFisico.toLocaleString("es-ES",{style:"currency",currency:"EUR"})}</span><span class="chip">Valor actual (Productos): ${actual.toLocaleString("es-ES",{style:"currency",currency:"EUR"})}</span>`;
  tabla.innerHTML=revs.sort((a,b)=>compararOrden(productos.get(a.productoId)||a,productos.get(b.productoId)||b)).map(r=>{const p=productoParaRevision(r);const precio=Number(p.precioUnitario)||0;const valor=(Number(r.stockFisico)||0)*precio;return `<tr>${r.fichaArticulo? r.fichaArticulo.map(v=>`<td>${e(v)}</td>`).join(""):celdasArticulo(p)}<td>${e(r.familia)}</td><td>${Number(r.stockSistema||0)}</td><td>${r.stockFisico??""}</td><td class="dif">${(Number(r.stockFisico||0)-Number(r.stockSistema||0))}</td><td>${p.valorPendiente?"Sin valoración":precio.toLocaleString("es-ES",{style:"currency",currency:"EUR"})}</td><td>${p.valorPendiente?"Excluido":valor.toLocaleString("es-ES",{style:"currency",currency:"EUR"})}</td><td>${r.revisado?"✓ Revisado":"Pendiente"}</td></tr>`}).join("")||'<tr><td colspan="9">No hay revisiones para este mes.</td></tr>';
 }
@@ -123,7 +123,7 @@ function confirmarOperacion(texto){
 const conflictosNoSeguros=filas=>filas.filter(x=>!["LISTO","YA COINCIDE","APLICADO"].includes(x.estado));
 function auditarCierre(filas,aceptarPendientes=false){
  const ids=new Set(filas.map(x=>x.r.productoId));
- const faltan=[...productos.values()].filter(p=>F.includes(familiaDe(p))&&!ids.has(p.id));
+ const faltan=[...productos.values()].filter(p=>p.archivadoEVASea!==true&&F.includes(familiaDe(p))&&!ids.has(p.id));
  const conflictos=filas.filter(x=>!(aceptarPendientes?["LISTO","YA COINCIDE","APLICADO"]:["YA COINCIDE","APLICADO"]).includes(x.estado));
  if(!filas.length||faltan.length||revs.some(r=>!r.revisado)||conflictos.length)throw Error(`No se puede cerrar: ${faltan.length} productos sin revisión y ${conflictos.length} ajustes pendientes/conflictos. Consulta la auditoría.`);
 }
@@ -141,6 +141,7 @@ async function aplicarLotes(listos,m){
  const [ps,rs]=await Promise.all([tx.get(pr),tx.get(rr)]);
  if(!ps.exists()||!rs.exists())throw Error("Registro ausente: "+x.r.productoId);
  const p=ps.data(),r=rs.data();
+ if(p.archivadoEVASea===true)throw Error("La referencia está archivada; comprueba el recuento.");
  if(!r.revisado||r.mes!==m||r.productoId!==x.r.productoId||Number(r.stockFisico)!==x.fisico||Number(r.stockSistema)!==x.anterior||!Object.is(fechaMs(r.fechaRevision),fechaMs(x.r.fechaRevision)))throw Error("Recuento cambiado: "+x.r.productoId);
  if(p.ajustesInventario?.[m]||Number(p.stock)!==x.anterior)throw Error("Stock o ajuste cambiado: "+x.r.productoId);
  return {pr,x};

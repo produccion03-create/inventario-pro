@@ -93,6 +93,7 @@ window.actualizarStock = async function(codigo,nuevoStock){
     const datos = await getDocs(consulta);
 
     datos.forEach(async(documento)=>{
+        if(documento.data().archivadoEVASea===true)return;
 
         await updateDoc(
 

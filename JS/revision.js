@@ -1,8 +1,8 @@
-import {leerVista} from "./vista-stock.js?v=20261217r4";
+import {leerVista} from "./vista-stock.js?v=20261222r9";
 import {getDocsFromServer,getDocFromServer} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {cargarPDF} from "./exportaciones.js?v=20261217r4";
 import {invalidarFicha,compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js?v=20261217r4";
-import {precioBase,precioRecuento,pendienteRecuento,resumenRecuento,numero,avisoValoracion} from "./datos-stock.js?v=20261217r4";
+import {precioBase,precioRecuento,pendienteRecuento,resumenRecuento,numero,avisoValoracion} from "./datos-stock.js?v=20261222r9";
 import {db,collection,getDocs,getDoc,query,where,doc,setDoc,serverTimestamp} from "./firebase.js?v=20261217r4";
 import {FAMILIAS,familiaDe,normalizarFamilia} from "./familias.js?v=20261217r4";
 const familiaSelect=document.getElementById("familia"),mesSelect=document.getElementById("mesRevision"),tbody=document.getElementById("tablaRevision"),resumen=document.getElementById("resumen");
@@ -62,7 +62,7 @@ async function guardar(tr,ok=true){
  if(cerrado||mesCargado!==mesElegido())return;
  const p=productos.find(x=>x.id===tr.dataset.id),input=tr.querySelector(".stock-fisico"),check=tr.querySelector(".check-revisado"),estado=tr.querySelector(".estado"),dif=tr.querySelector(".diferencia");
  const cierre=await getDocFromServer(doc(db,"cierresInventario",mesElegido())); if(cierre.exists()&&cierre.data().cerrado){alert("Mes cerrado: no se puede modificar el recuento.");render();return;}
- const actual=await getDocFromServer(doc(db,"productos",p.id));if(!actual.exists()){alert("Producto no encontrado");return;} Object.assign(p,actual.data());invalidarFicha(p);
+ const actual=await getDocFromServer(doc(db,"productos",p.id));if(!actual.exists()){alert("Producto no encontrado");return;} if(actual.data().archivadoEVASea===true){alert("Referencia archivada; vuelve a cargar la revisión.");return;} Object.assign(p,actual.data());invalidarFicha(p);
  if(input.value===""){if(ok){alert("Introduce el stock físico.");check.checked=false;input.focus()}return}
  const fisico=Number(input.value);if(!Number.isFinite(fisico)||fisico<0){alert("Stock físico no válido.");check.checked=false;return}
  tr.classList.add("guardando");estado.textContent="Guardando...";

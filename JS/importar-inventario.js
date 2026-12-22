@@ -57,6 +57,7 @@ async function importar() {
 
             try {
                 const existente = porFila.get(claveFila(p));
+                if(existente?.archivadoEVASea===true)continue;
                 if (existente) {
                     await setDoc(doc(db, "productos", existente.id), datos, { merge: true });
                     actualizados++;

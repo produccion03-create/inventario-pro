@@ -1,3 +1,4 @@
+import {esEVASea} from "./eva-sea.js?v=20261222r9";
 import {camposArticulo} from "./orden-stock.js?v=20261217r4";
 import {familiaDe,normalizarFamilia,FAMILIAS} from "./familias.js?v=20261217r4";
 export function numero(v){const n=Number(String(v??"").trim().replace(",","."));return Number.isFinite(n)?n:0;}
@@ -10,7 +11,8 @@ export function esPlancha(p){
 export function rendimiento(p){return [p.proveedor,p.ubicacion,p.material,p.fichaArticulo?.[5],camposArticulo(p)[5]].some(v=>norm(v)==="eva nau")?8:0;}
 // Regla de valoración de los informes de noviembre: la plancha sin
 // rendimiento no se valora. No se pone a cero ni el stock ni el precio guardado.
-export function pendienteValor(p){return esPlancha(p)&&rendimiento(p)===0;}
+const pendienteHistorico=p=>esPlancha(p)&&rendimiento(p)===0;
+export function pendienteValor(p){return pendienteHistorico(p)&&!esEVASea(p);}
 export function precioDe(p){
  if(pendienteValor(p))return 0;
  return esPlancha(p)&&rendimiento(p)===8?precioBase(p)/8:precioBase(p);
@@ -24,10 +26,12 @@ function fichaRecuento(r,p={}){
  if(completa)return {familia:r.familia||familiaDe(p),nombre:r.nombreProducto||ficha[1],nombreMaterial:ficha[1],material:ficha[2],descripcion:ficha[3],proveedor:ficha[5],formato:ficha[6],fichaArticulo:ficha,fichaExcelCompleta:true,precio};
  return {...p,...r,familia:r.familia||familiaDe(p),formato:ficha[6]||r.formato||p.formato,proveedor:ficha[5]||p.proveedor,precio};
 }
-export function pendienteRecuento(r,p={}){return r.mes>="2026-11"&&pendienteValor(fichaRecuento(r,p));}
+export function pendienteRecuento(r,p={}){return r.mes>="2026-11"&&(r.mes<"2026-12"?pendienteHistorico:pendienteValor)(fichaRecuento(r,p));}
 export function precioRecuento(r,p={}){
  if(r.mes<"2026-11")return numero(r.precioRevision==null||r.precioRevision===""?precioBase(p):r.precioRevision);
- return precioDe(fichaRecuento(r,p));
+ const ficha=fichaRecuento(r,p);
+ if(r.mes<"2026-12"&&pendienteHistorico(ficha))return 0;
+ return precioDe(ficha);
 }
 export function avisoValoracion(){
  if(typeof document==="undefined")return;
@@ -35,7 +39,7 @@ export function avisoValoracion(){
  if(!titulo)return;
  const nota=document.createElement("p");
  nota.className="aviso-valoracion";
- nota.textContent="Valoración parcial desde noviembre: planchas EVA NAU a 8 por taco; otras planchas sin rendimiento quedan fuera del valor, pero mantienen su stock y precio base.";
+ nota.textContent="Desde diciembre: EVA SEA valorado por plancha al precio base (1:1); EVA NAU a 8 planchas por taco. Otras planchas sin rendimiento mantienen su stock y precio base sin valoración. Los recuentos anteriores conservan su criterio original.";
  titulo.insertAdjacentElement("afterend",nota);
 }
 

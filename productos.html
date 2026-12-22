@@ -150,7 +150,18 @@
                 <div id="resultadoEnvasesExcel" style="margin-top:14px"></div>
             </div>
 
-                        <!-- LISTA -->
+                        <div class="panel">
+<h2>Consolidar EVA SEA en planchas</h2>
+<p>Traspaso 1:1, mismo precio unitario. Las fichas duplicadas se archivan y se conserva el historial de noviembre. No ejecutar con recuentos de EVA SEA de diciembre iniciados.</p>
+<button type="button" id="prepararSEA">Comprobar y preparar</button>
+<p id="estadoSEA" role="status"></p>
+<div id="detalleSEA" hidden>
+<div id="tablaSEA" style="max-height:350px;overflow:auto"></div>
+<button type="button" id="confirmarSEA">Aplicar consolidación EVA SEA</button>
+<button type="button" id="cancelarSEA">Cancelar</button>
+</div>
+</div>
+<!-- LISTA -->
 
             <div class="panel">
 
@@ -274,7 +285,7 @@
 
 </div>
 
-<script type="module" src="JS/productos.js?v=20261217r4"></script>
+<script type="module" src="JS/productos.js?v=20261222r9"></script>
 
 </body>
 

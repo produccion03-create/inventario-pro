@@ -1,4 +1,4 @@
-import {precioDe,pendienteValor} from "./datos-stock.js?v=20261217r4";
+import {precioDe,pendienteValor} from "./datos-stock.js?v=20261222r9";
 import {
     db,
     collection,
@@ -32,6 +32,7 @@ async function cargarPendientes() {
 
         const p =
         documento.data();
+        if(p.archivadoEVASea===true)return;
 
         // No controlar EVA
 
