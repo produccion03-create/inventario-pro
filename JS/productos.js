@@ -683,3 +683,52 @@ if(confirmarSEA)confirmarSEA.onclick=async()=>{
 }
 activarConsolidacion("SEA");
 activarConsolidacion("YOGA");
+
+
+// Completar únicamente proveedor/ubicación con un plan explícito y una transacción.
+const btnPrepProv=document.getElementById("prepararProveedores"),btnAplicarProv=document.getElementById("aplicarProveedores"),btnCancelarProv=document.getElementById("cancelarProveedores"),estadoProv=document.getElementById("estadoProveedores"),detalleProv=document.getElementById("detalleProveedores"),detallePendProv=document.getElementById("detallePendientesProveedores");
+let planProv=null;
+function pintarPlanProveedores(plan){
+ const tabla=document.getElementById("tablaProveedores"),pend=document.getElementById("tablaPendientesProveedores");
+ tabla.textContent="";pend.textContent="";
+ for(const x of plan.propuestas){const linea=document.createElement("p"),f=camposArticulo(x.p);linea.textContent=[f[0],f[1]||f[3],f[4],f[6],familiaDe(x.p),"→ "+x.proveedor,x.motivo].filter(Boolean).join(" · ");tabla.append(linea);}
+ for(const x of plan.pendientes){const linea=document.createElement("p"),f=camposArticulo(x.p);linea.textContent=[f[0],f[1]||f[3],f[4],f[6],familiaDe(x.p)].filter(Boolean).join(" · ");pend.append(linea);}
+ detalleProv.hidden=!plan.propuestas.length;detallePendProv.hidden=!plan.pendientes.length;
+ estadoProv.textContent=plan.propuestas.length+" fichas identificadas · "+plan.pendientes.length+" pendientes sin coincidencia segura.";
+}
+if(btnPrepProv)btnPrepProv.onclick=async()=>{
+ btnPrepProv.disabled=true;detalleProv.hidden=true;estadoProv.textContent="Comprobando catálogo…";
+ try{
+  // Lectura ya disponible en pantalla; transacción revalida cada ficha antes de escribir.
+  if(cargaProductos)await cargaProductos;
+  if(!ultimaVista)throw Error("Carga primero el catálogo.");
+  const {planProveedores}=await import("./completar-proveedores.js?v=20261222r17");
+  planProv=planProveedores(datosProductos);pintarPlanProveedores(planProv);
+ }catch(e){estadoProv.textContent="No se pudo preparar: "+e.message;}
+ finally{btnPrepProv.disabled=false;}
+};
+if(btnCancelarProv)btnCancelarProv.onclick=()=>{planProv=null;detalleProv.hidden=true;estadoProv.textContent="Cancelado sin cambios.";};
+if(btnAplicarProv)btnAplicarProv.onclick=async()=>{
+ if(!planProv?.propuestas.length)return;
+ const propuestas=planProv.propuestas;
+ btnPrepProv.disabled=btnAplicarProv.disabled=btnCancelarProv.disabled=true;
+ try{
+  const {runTransaction}=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+  const {invalidarVistasStock}=await import("./firebase.js?v=20261217r4");
+  if(propuestas.length>450)throw Error("Demasiadas fichas en una operación.");
+  const firma=p=>JSON.stringify([familiaDe(p),p.codigo,p.nombre,p.nombreMaterial,p.descripcion,p.material,p.color,p.formato,p.proveedor,p.ubicacion,p.archivadoEVASea]);
+  await runTransaction(db,async tx=>{
+   const refs=propuestas.map(x=>doc(db,"productos",x.p.id));
+   const leidos=await Promise.all(refs.map(r=>tx.get(r)));
+   if(leidos.some((s,i)=>!s.exists()||firma(s.data())!==firma(propuestas[i].p)))throw Error("Una ficha cambió; vuelve a comprobar el catálogo.");
+   for(let i=0;i<propuestas.length;i++)tx.update(refs[i],{proveedor:propuestas[i].proveedor,ubicacion:propuestas[i].proveedor});
+  },{maxAttempts:1});
+  invalidarVistasStock();
+  const cambios=new Map(propuestas.map(x=>[x.p.id,x.proveedor]));
+  datosProductos=datosProductos.map(p=>cambios.has(p.id)?{...p,proveedor:cambios.get(p.id),ubicacion:cambios.get(p.id)}:p).sort(compararOrden);
+  const pendientes=planProv.pendientes.length,n=propuestas.length;
+  planProv=null;detalleProv.hidden=true;ultimaVista=null;paginas.reiniciar();pintarProductos();
+  estadoProv.textContent="Guardado y confirmado: "+n+" fichas actualizadas. "+pendientes+" pendientes sin coincidencia segura. Stock y precio guardado sin cambios.";
+ }catch(e){estadoProv.textContent="No se ha confirmado ningún cambio: "+e.message;console.error(e);}
+ finally{btnPrepProv.disabled=btnAplicarProv.disabled=btnCancelarProv.disabled=false;}
+};

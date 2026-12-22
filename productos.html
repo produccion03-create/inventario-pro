@@ -173,6 +173,18 @@
 <button type="button" id="cancelarYOGA">Cancelar</button>
 </div>
 </div>
+<div class="panel">
+<h2>Completar proveedor o ubicación</h2>
+<p>Rellena exclusivamente fichas vacías con coincidencias fiables. No modifica stock, precios, formatos, familia ni recuentos cerrados.</p>
+<button type="button" id="prepararProveedores">Comprobar fichas</button>
+<p id="estadoProveedores" role="status"></p>
+<div id="detalleProveedores" hidden>
+<div id="tablaProveedores" style="max-height:350px;overflow:auto"></div>
+<button type="button" id="aplicarProveedores">Aplicar proveedores identificados</button>
+<button type="button" id="cancelarProveedores">Cancelar</button>
+</div>
+<details id="detallePendientesProveedores" hidden><summary>Fichas sin coincidencia segura</summary><div id="tablaPendientesProveedores" style="max-height:350px;overflow:auto"></div></details>
+</div>
 <!-- LISTA -->
 
             <div class="panel">
@@ -298,7 +310,7 @@
 
 </div>
 
-<script type="module" src="JS/productos.js?v=20261222r16"></script>
+<script type="module" src="JS/productos.js?v=20261222r17"></script>
 
 </body>
 
