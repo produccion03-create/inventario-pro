@@ -20,6 +20,8 @@ export function prepararConsolidacion(filas){
  const planes=[];
  for(const grupo of grupos.values()){
   const refs=[...new Set(grupo.map(x=>normalizar(x.f[0])).filter(Boolean))];
+  // Errata comprobada en la ficha CAMEL 637C: un cero adicional.
+  if(refs.length===2&&refs.includes("PF000415")&&refs.includes("PF0000415")&&grupo.every(x=>/CAMEL 637C/i.test(x.descripcion)))refs.splice(refs.indexOf("PF0000415"),1);
   const precios=[...new Set(grupo.map(x=>valor(x.p)).filter(x=>x>0))];
   const cantidades=grupo.map(x=>Number(x.p.stock));
   const nombre=grupo[0].descripcion;

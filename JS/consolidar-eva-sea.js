@@ -1,6 +1,6 @@
 import {autenticacion,db,collection,doc,query,where,getDocsFromServer,serverTimestamp,invalidarVistasStock} from "./firebase.js?v=20261217r4";
 import {getDocFromServer,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import {prepararConsolidacion,firmaSEA} from "./eva-sea.js?v=20261222r9";
+import {prepararConsolidacion,firmaSEA} from "./eva-sea.js?v=20261222r10";
 const mes="2026-12";
 const convertir=s=>s.docs.map(d=>({...d.data(),id:d.id}));
 export async function leerPlanSEA(){

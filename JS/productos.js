@@ -1,4 +1,4 @@
-import {esEVASea} from "./eva-sea.js?v=20261222r9";
+import {esEVASea} from "./eva-sea.js?v=20261222r10";
 import {leerVista,vigente,barraLectura} from "./vista-stock.js?v=20261222r9";
 import {paginador} from "./paginacion.js?v=20261217r4";
 import {getDocsFromServer,getDocFromServer} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -646,7 +646,7 @@ let planSEA=null;
 if(prepararSEA)prepararSEA.onclick=async()=>{
  prepararSEA.disabled=true;detalleSEA.hidden=true;estadoSEA.textContent="Consultando catálogo y recuentos…";
  try{
-  const {leerPlanSEA}=await import("./consolidar-eva-sea.js?v=20261222r9");
+  const {leerPlanSEA}=await import("./consolidar-eva-sea.js?v=20261222r10");
   planSEA=await leerPlanSEA();
   const planes=planSEA.planes;
   const archivadas=planes.reduce((n,p)=>n+p.archivados.length,0);
@@ -664,7 +664,7 @@ if(confirmarSEA)confirmarSEA.onclick=async()=>{
  if(!planSEA||planSEA.errores.length)return;
  prepararSEA.disabled=confirmarSEA.disabled=cancelarSEA.disabled=true;
  try{
-  const {aplicarPlanSEA}=await import("./consolidar-eva-sea.js?v=20261222r9");
+  const {aplicarPlanSEA}=await import("./consolidar-eva-sea.js?v=20261222r10");
   const n=await aplicarPlanSEA(planSEA);
   planSEA=null;detalleSEA.hidden=true;await mostrarProductos(true,true);
   estadoSEA.textContent="Consolidación guardada: "+n+" fichas tratadas. Noviembre intacto; recarga la revisión de diciembre.";
