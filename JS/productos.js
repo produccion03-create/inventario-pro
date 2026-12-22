@@ -3,7 +3,7 @@ import {leerVista,vigente,barraLectura} from "./vista-stock.js?v=20261222r9";
 import {paginador} from "./paginacion.js?v=20261217r4";
 import {getDocsFromServer,getDocFromServer} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js?v=20261217r4";
-import {precioDe,numero,precioBase,rendimiento,pendienteValor,avisoValoracion} from "./datos-stock.js?v=20261222r11";
+import {precioDe,numero,precioBase,rendimiento,pendienteValor,avisoValoracion} from "./datos-stock.js?v=20261222r13";
 console.log("PRODUCTOS.JS CARGADO");
 
 import {
