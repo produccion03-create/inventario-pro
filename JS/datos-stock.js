@@ -1,4 +1,4 @@
-import {esEVASea} from "./eva-sea.js?v=20261222r9";
+import {esPlanchaDirecta} from "./eva-sea.js?v=20261222r11";
 import {camposArticulo} from "./orden-stock.js?v=20261217r4";
 import {familiaDe,normalizarFamilia,FAMILIAS} from "./familias.js?v=20261217r4";
 export function numero(v){const n=Number(String(v??"").trim().replace(",","."));return Number.isFinite(n)?n:0;}
@@ -12,7 +12,7 @@ export function rendimiento(p){return [p.proveedor,p.ubicacion,p.material,p.fich
 // Regla de valoración de los informes de noviembre: la plancha sin
 // rendimiento no se valora. No se pone a cero ni el stock ni el precio guardado.
 const pendienteHistorico=p=>esPlancha(p)&&rendimiento(p)===0;
-export function pendienteValor(p){return pendienteHistorico(p)&&!esEVASea(p);}
+export function pendienteValor(p){return pendienteHistorico(p)&&!esPlanchaDirecta(p);}
 export function precioDe(p){
  if(pendienteValor(p))return 0;
  return esPlancha(p)&&rendimiento(p)===8?precioBase(p)/8:precioBase(p);
@@ -39,7 +39,7 @@ export function avisoValoracion(){
  if(!titulo)return;
  const nota=document.createElement("p");
  nota.className="aviso-valoracion";
- nota.textContent="Desde diciembre: EVA SEA valorado por plancha al precio base (1:1); EVA NAU a 8 planchas por taco. Otras planchas sin rendimiento mantienen su stock y precio base sin valoración. Los recuentos anteriores conservan su criterio original.";
+ nota.textContent="Desde diciembre: EVA SEA y EVA YOGA valorados por plancha al precio base (1:1); EVA NAU a 8 planchas por taco. Otras planchas sin rendimiento mantienen su stock y precio base sin valoración. Los recuentos anteriores conservan su criterio original.";
  titulo.insertAdjacentElement("afterend",nota);
 }
 

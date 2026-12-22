@@ -1,9 +1,9 @@
-import {esEVASea} from "./eva-sea.js?v=20261222r10";
+import {esPlanchaDirecta} from "./eva-sea.js?v=20261222r11";
 import {leerVista,vigente,barraLectura} from "./vista-stock.js?v=20261222r9";
 import {paginador} from "./paginacion.js?v=20261217r4";
 import {getDocsFromServer,getDocFromServer} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {compararOrden,proveedorOrden,camposArticulo,cabeceraArticulo,celdasArticulo} from "./orden-stock.js?v=20261217r4";
-import {precioDe,numero,precioBase,rendimiento,pendienteValor,avisoValoracion} from "./datos-stock.js?v=20261222r9";
+import {precioDe,numero,precioBase,rendimiento,pendienteValor,avisoValoracion} from "./datos-stock.js?v=20261222r11";
 console.log("PRODUCTOS.JS CARGADO");
 
 import {
@@ -47,7 +47,7 @@ async function guardarProducto() {
     const proveedor = document.getElementById("proveedor").value.trim();
     const formato = document.getElementById("formato").value.trim();
 
-    if(esEVASea({familia:categoria,proveedor,descripcion:document.getElementById("descripcion").value,nombre,fichaExcelCompleta:true})&&formato.toLowerCase()!=="plancha")return alert("EVA SEA se registra exclusivamente como Plancha, al precio base.");
+    if(esPlanchaDirecta({familia:categoria,proveedor,descripcion:document.getElementById("descripcion").value,nombre,fichaExcelCompleta:true})&&formato.toLowerCase()!=="plancha")return alert("EVA SEA y EVA YOGA se registran exclusivamente como Plancha, al precio base.");
 
     if (nombre === "" && !document.getElementById("descripcion").value.trim()) {
 
@@ -309,7 +309,7 @@ document.getElementById("editarFormato").value=ficha[6];
 async function guardarEdicion() {
 
     const id = document.getElementById("editarId").value;
-    if(esEVASea({familia:familiaCanonica(document.getElementById("editarCategoria").value),proveedor:document.getElementById("editarProveedor").value,descripcion:document.getElementById("editarDescripcion").value,nombre:document.getElementById("editarNombre").value,fichaExcelCompleta:true})&&document.getElementById("editarFormato").value.trim().toLowerCase()!=="plancha")return alert("EVA SEA se registra exclusivamente como Plancha.");
+    if(esPlanchaDirecta({familia:familiaCanonica(document.getElementById("editarCategoria").value),proveedor:document.getElementById("editarProveedor").value,descripcion:document.getElementById("editarDescripcion").value,nombre:document.getElementById("editarNombre").value,fichaExcelCompleta:true})&&document.getElementById("editarFormato").value.trim().toLowerCase()!=="plancha")return alert("EVA SEA y EVA YOGA se registran exclusivamente como Plancha.");
     const planchasPorTaco=Number(document.getElementById("editarPlanchasPorTaco").value)||0;
     if(planchasPorTaco<0||!Number.isInteger(planchasPorTaco))return alert("Rendimiento no válido");
 
@@ -641,19 +641,20 @@ document.getElementById("aplicarEnvasesExcel")?.addEventListener("click",aplicar
 
 avisoValoracion();
 
-const prepararSEA=document.getElementById("prepararSEA"),estadoSEA=document.getElementById("estadoSEA"),detalleSEA=document.getElementById("detalleSEA"),confirmarSEA=document.getElementById("confirmarSEA"),cancelarSEA=document.getElementById("cancelarSEA");
+function activarConsolidacion(tipo){
+const prepararSEA=document.getElementById("preparar"+tipo),estadoSEA=document.getElementById("estado"+tipo),detalleSEA=document.getElementById("detalle"+tipo),confirmarSEA=document.getElementById("confirmar"+tipo),cancelarSEA=document.getElementById("cancelar"+tipo);
 let planSEA=null;
 if(prepararSEA)prepararSEA.onclick=async()=>{
  prepararSEA.disabled=true;detalleSEA.hidden=true;estadoSEA.textContent="Consultando catálogo y recuentos…";
  try{
-  const {leerPlanSEA}=await import("./consolidar-eva-sea.js?v=20261222r10");
-  planSEA=await leerPlanSEA();
+  const {leerPlanSEA}=await import("./consolidar-eva-sea.js?v=20261222r11");
+  planSEA=await leerPlanSEA(tipo);
   const planes=planSEA.planes;
   const archivadas=planes.reduce((n,p)=>n+p.archivados.length,0);
   estadoSEA.textContent=planes.length+" materiales · "+archivadas+" fichas para archivar · "+planes.reduce((n,p)=>n+p.datos.stock,0)+" unidades en planchas · "+planes.reduce((n,p)=>n+p.tc,0)+" unidades a traspasar desde tacos · "+planes.filter(p=>!p.datos.precio).length+" materiales sin precio.";
   if(planSEA.errores.length){estadoSEA.textContent+=" No se aplicará: "+planSEA.errores.join(" | ");return;}
   if(!planes.some(p=>p.haceFalta)){estadoSEA.textContent+=" Ya consolidado.";return;}
-  const tabla=document.getElementById("tablaSEA");tabla.textContent="";
+  const tabla=document.getElementById("tabla"+tipo);tabla.textContent="";
   for(const p of planes){const linea=document.createElement("p");linea.textContent=[p.datos.codigo,p.nombre,p.datos.stock+" planchas",p.datos.precio.toFixed(4)+" €",p.archivados.length+" fichas a archivar"].join(" · ");tabla.append(linea);}
   detalleSEA.hidden=false;
  }catch(e){estadoSEA.textContent="No se pudo preparar: "+e.message;}
@@ -664,10 +665,14 @@ if(confirmarSEA)confirmarSEA.onclick=async()=>{
  if(!planSEA||planSEA.errores.length)return;
  prepararSEA.disabled=confirmarSEA.disabled=cancelarSEA.disabled=true;
  try{
-  const {aplicarPlanSEA}=await import("./consolidar-eva-sea.js?v=20261222r10");
-  const n=await aplicarPlanSEA(planSEA);
+  const {aplicarPlanSEA}=await import("./consolidar-eva-sea.js?v=20261222r11");
+  const n=await aplicarPlanSEA(planSEA,tipo);
   planSEA=null;detalleSEA.hidden=true;await mostrarProductos(true,true);
   estadoSEA.textContent="Consolidación guardada: "+n+" fichas tratadas. Noviembre intacto; recarga la revisión de diciembre.";
  }catch(e){estadoSEA.textContent="No se pudo completar: "+e.message;console.error(e);}
  finally{prepararSEA.disabled=confirmarSEA.disabled=cancelarSEA.disabled=false;}
 };
+
+}
+activarConsolidacion("SEA");
+activarConsolidacion("YOGA");

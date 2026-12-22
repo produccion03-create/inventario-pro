@@ -1,4 +1,4 @@
-import {precioDe,pendienteValor} from "./datos-stock.js?v=20261222r9";
+import {precioDe,pendienteValor} from "./datos-stock.js?v=20261222r11";
 import {
     db,
     collection,
