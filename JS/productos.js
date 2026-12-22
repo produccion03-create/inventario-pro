@@ -647,7 +647,7 @@ let planSEA=null;
 if(prepararSEA)prepararSEA.onclick=async()=>{
  prepararSEA.disabled=true;detalleSEA.hidden=true;estadoSEA.textContent="Consultando catálogo y recuentos…";
  try{
-  const {leerPlanSEA}=await import("./consolidar-eva-sea.js?v=20261222r11");
+  const {leerPlanSEA}=await import("./consolidar-eva-sea.js?v=20261222r12");
   planSEA=await leerPlanSEA(tipo);
   const planes=planSEA.planes;
   const archivadas=planes.reduce((n,p)=>n+p.archivados.length,0);
@@ -665,11 +665,17 @@ if(confirmarSEA)confirmarSEA.onclick=async()=>{
  if(!planSEA||planSEA.errores.length)return;
  prepararSEA.disabled=confirmarSEA.disabled=cancelarSEA.disabled=true;
  try{
-  const {aplicarPlanSEA}=await import("./consolidar-eva-sea.js?v=20261222r11");
+  const {aplicarPlanSEA}=await import("./consolidar-eva-sea.js?v=20261222r12");
   const n=await aplicarPlanSEA(planSEA,tipo);
-  planSEA=null;detalleSEA.hidden=true;await mostrarProductos(true,true);
+  // El servidor ha confirmado la transacción: reflejar exactamente sus
+  // cambios sobre la vista, sin releer cientos de fichas no modificadas.
+  const finalizadas=planSEA.planes.filter(p=>p.haceFalta);
+  const borradas=new Set(finalizadas.flatMap(p=>p.archivados.map(a=>a.id)));
+  const cambios=new Map(finalizadas.map(p=>[p.dest.id,p.datos]));
+  datosProductos=datosProductos.filter(p=>!borradas.has(p.id)).map(p=>cambios.has(p.id)?{...p,...cambios.get(p.id)}:p).sort(compararOrden);
+  planSEA=null;detalleSEA.hidden=true;ultimaVista=null;pintarProductos();
   estadoSEA.textContent="Consolidación guardada: "+n+" fichas tratadas. Noviembre intacto; recarga la revisión de diciembre.";
- }catch(e){estadoSEA.textContent="No se pudo completar: "+e.message;console.error(e);}
+ }catch(e){estadoSEA.textContent=e.code==="resource-exhausted"||/quota exceeded/i.test(e.message)?"Límite de Firebase agotado. No se ha confirmado el guardado; no repitas la operación hasta recuperar la cuota.":"No se pudo completar: "+e.message;console.error(e);}
  finally{prepararSEA.disabled=confirmarSEA.disabled=cancelarSEA.disabled=false;}
 };
 

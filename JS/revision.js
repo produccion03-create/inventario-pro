@@ -46,7 +46,7 @@ async function cargarMes(){
  finally{if(turno===secuenciaMes)familiaSelect.disabled=false;}
 }
 async function cargarDatos(){
- const ps=await leerVista("productos",{forzar:true});
+ const ps=await leerVista("productos");
  productos=ps.filas.map(p=>({...p})).filter(p=>FAMILIAS.includes(familiaDe(p)));
  await cargarMes();
 }
