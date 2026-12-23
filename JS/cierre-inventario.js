@@ -1,4 +1,4 @@
-import {excluirBajasAuxiliares} from "./bajas-auxiliares-diciembre.js?v=20261223r18";
+import {excluirBajasAuxiliares} from "./bajas-auxiliares-diciembre.js?v=20261223r19";
 import {movimientosActivos} from "./estado-movimientos.js?v=20261221r8";
 import {leerVista} from "./vista-stock.js?v=20261222r9";
 import {cargarPDF} from "./exportaciones.js?v=20261217r4";

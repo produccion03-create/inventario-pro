@@ -1,4 +1,4 @@
-import {bajaAuxiliarDiciembre,excluirBajasAuxiliares} from "./bajas-auxiliares-diciembre.js?v=20261223r18";
+import {bajaAuxiliarDiciembre,excluirBajasAuxiliares} from "./bajas-auxiliares-diciembre.js?v=20261223r19";
 import {autenticacion,db,collection,query,where,getDocsFromServer} from "./firebase.js?v=20261217r4";
 import {leerVista,barraLectura,vigente} from "./vista-stock.js?v=20261222r9";
 import {paginador} from "./paginacion.js?v=20261217r4";

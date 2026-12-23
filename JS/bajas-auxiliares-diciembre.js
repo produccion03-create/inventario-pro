@@ -1,6 +1,6 @@
 // Bajas documentadas en las cuatro fotos del 23/12/2026.
 // Se conservan las revisiones en Firestore como trazabilidad; se excluyen
-// exclusivamente las 23 fichas duplicadas de diciembre cuya ficha ya no existe.
+// exclusivamente las fichas duplicadas aprobadas de diciembre cuya ficha ya no existe.
 // Los cierres de otros meses, las fichas originales y los artículos no señalados no cambian.
 const normalizar=s=>String(s??"").trim().toLowerCase().replace(/\s+/g," ");
 const referenciasBaja=new Set([
@@ -29,7 +29,12 @@ const referenciasBaja=new Set([
   "tz-181 serigrafia"
 ]);
 export function bajaAuxiliarDiciembre(r){
- return r?.mes==="2026-12"&&normalizar(r.familia)==="materias primas auxiliares"&&!!r.productoId&&referenciasBaja.has(normalizar(r.fichaArticulo?.[0]||r.codigo));
+ if(r?.mes!=="2026-12"||!r.productoId)return false;
+ const familia=normalizar(r.familia);
+ // METAL 30MM: se retiró SOLO la ficha de cero existencias. La ficha de 200
+ // unidades tiene otro ID y permanece aunque coincida el nombre.
+ if(familia==="envases y embalaje"&&r.productoId==="sRHVnxALIfRy9vYFZJBj")return true;
+ return familia==="materias primas auxiliares"&&referenciasBaja.has(normalizar(r.fichaArticulo?.[0]||r.codigo));
 }
 export function excluirBajasAuxiliares(revisiones,productos){
  return revisiones.filter(r=>!bajaAuxiliarDiciembre(r)||productos.has(r.productoId));
