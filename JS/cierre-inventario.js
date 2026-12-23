@@ -1,3 +1,4 @@
+import {excluirBajasAuxiliares} from "./bajas-auxiliares-diciembre.js?v=20261223r18";
 import {movimientosActivos} from "./estado-movimientos.js?v=20261221r8";
 import {leerVista} from "./vista-stock.js?v=20261222r9";
 import {cargarPDF} from "./exportaciones.js?v=20261217r4";
@@ -41,6 +42,7 @@ async function cargar(conMovimientos=false){
    if(!r.productoId) return false;
    return true;
   });
+ revs=excluirBajasAuxiliares(revs,productos);
  const cierre=cs.exists()?cs.data():null;
  cierreActual=cierre;
  estado.innerHTML=cierre?.cerrado?`<div class="chip">🔒 Inventario cerrado: ${e(cierre.mes)}</div>`:"";

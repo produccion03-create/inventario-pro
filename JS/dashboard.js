@@ -1,3 +1,4 @@
+import {bajaAuxiliarDiciembre,excluirBajasAuxiliares} from "./bajas-auxiliares-diciembre.js?v=20261223r18";
 import {autenticacion,db,collection,query,where,getDocsFromServer} from "./firebase.js?v=20261217r4";
 import {leerVista,barraLectura,vigente} from "./vista-stock.js?v=20261222r9";
 import {paginador} from "./paginacion.js?v=20261217r4";
@@ -119,8 +120,8 @@ async function leerRecuento(m,forzar){
  // Productos. Así la valoración no cambia por modificaciones posteriores.
  const necesitaProductos=registros.some(r=>r.revisado&&r.productoId&&(!Array.isArray(r.fichaArticulo)||r.fichaArticulo.length!==7||r.precioRevision==null||r.precioRevision===""));
  let p=new Map();
- if(necesitaProductos){const v=await leerVista("productos",{forzar});p=new Map([...v.filas,...(v.archivados||[])].map(x=>[x.id,x]));}
- return {mes:m,resumen:resumenRecuento(registros,p),fecha:Date.now(),token:sello};
+ if(necesitaProductos||registros.some(bajaAuxiliarDiciembre)){const v=await leerVista("productos",{forzar});p=new Map([...v.filas,...(v.archivados||[])].map(x=>[x.id,x]));}
+ return {mes:m,resumen:resumenRecuento(excluirBajasAuxiliares(registros,p),p),fecha:Date.now(),token:sello};
 }
 async function refrescar(forzar=false){
  if(cargando)return;
